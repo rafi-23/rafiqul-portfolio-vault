@@ -21,6 +21,19 @@ const KIND_LABEL = {
   event: "Event",
 } as const;
 
+/**
+ * One expressive hue per record kind (icon badge only — graphics need 3:1,
+ * and every 600 shade here clears that on both the ivory and dark canvas).
+ */
+const KIND_TONE = {
+  cv: "bg-cyan-500/15 text-cyan-600",
+  project: "bg-violet-500/15 text-violet-600",
+  video: "bg-rose-500/15 text-rose-600",
+  pdf: "bg-sky-500/15 text-sky-600",
+  link: "bg-emerald-500/15 text-emerald-600",
+  event: "bg-amber-500/20 text-amber-600",
+} as const;
+
 interface VaultCardProps {
   readonly entry: ExplorerEntry;
   readonly onSelect: (entry: VaultEntry) => void;
@@ -40,7 +53,9 @@ export function VaultCard({ entry, onSelect, position }: VaultCardProps) {
     >
       <span className="flex items-center justify-between gap-3 border-b border-border pb-3">
         <span className="ed-eyebrow flex items-center gap-2">
-          <Icon className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+          <span className={`flex h-7 w-7 items-center justify-center rounded-full ${KIND_TONE[entry.kind]}`}>
+            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
           {KIND_LABEL[entry.kind]}
         </span>
         {position !== undefined && <span className="ed-num">Nº {String(position).padStart(2, "0")}</span>}

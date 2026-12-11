@@ -8,6 +8,7 @@ import type { VaultEntry } from "@/types/vault";
 import { PendingBadge } from "./PendingBadge";
 import { useProfileData } from "./ProfileDataContext";
 import { SafeLink } from "./SafeLink";
+import { LiveDot, PillarMotif } from "./TrackFx";
 
 interface ShowcaseBandProps {
   readonly track: TrackId;
@@ -58,11 +59,12 @@ export function ShowcaseBand({ track, onTrackChange, onSelectEntry, vaultAnchor 
         <motion.header {...inView} transition={{ duration: 0.55, ease: EASE }} className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white/80">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand" />
+              <LiveDot className="h-1.5 w-1.5" />
               Tracks &amp; pillars
             </p>
             <h2 id="showcase-heading" className="mt-5 text-[clamp(2rem,1.4rem+2.4vw,3.5rem)] font-bold leading-[1.05] tracking-tight text-white">
-              Two tracks, <span className="text-brand">one body of work.</span>
+              Two tracks,{" "}
+              <span className="bg-gradient-to-r from-brand via-track to-track-2 bg-clip-text text-transparent">one body of work.</span>
             </h2>
           </div>
           {vaultAnchor && (
@@ -80,30 +82,36 @@ export function ShowcaseBand({ track, onTrackChange, onSelectEntry, vaultAnchor 
           {pillars.map((pillar, position) => {
             const count = index.queryVaultEntries({ track: pillar.id }).length;
             const active = track === pillar.id;
+            // A pillar's motif runs while its track is selected, or while
+            // "All" features both; otherwise it rests, frozen.
+            const running = active || track === "all";
+            const motif = pillar.id === "tech-product-data" ? "tech" : "pr";
             return (
               <motion.li key={pillar.id} {...inView} transition={{ duration: 0.55, delay: 0.08 * position, ease: EASE }}>
                 <button
                   type="button"
+                  data-track={pillar.id}
                   aria-pressed={active}
                   onClick={() => onTrackChange(active ? "all" : pillar.id)}
-                  className={`sc-glass group flex h-full w-full flex-col rounded-[28px] p-7 text-left transition-[border-color,transform,background-color] duration-200 hover:-translate-y-1 hover:border-brand/60 motion-reduce:hover:translate-y-0 ${
-                    active ? "border-brand/80 bg-white/[0.08]" : ""
+                  className={`sc-glass group flex h-full w-full flex-col rounded-[28px] p-7 text-left transition-[border-color,transform,background-color] duration-200 hover:-translate-y-1 hover:border-track/60 motion-reduce:hover:translate-y-0 ${
+                    active ? "border-track/80 bg-white/[0.08] shadow-[0_24px_60px_-30px_var(--track-accent)]" : ""
                   }`}
                 >
-                  <span className="flex items-center justify-between gap-3">
-                    <span className="font-mono text-xs text-brand">{String(position + 1).padStart(2, "0")}</span>
+                  <PillarMotif kind={motif} paused={!running} />
+                  <span className="mt-6 flex items-center justify-between gap-3">
+                    <span className="font-mono text-xs text-track">{String(position + 1).padStart(2, "0")}</span>
                     <ArrowUpRight
                       aria-hidden="true"
-                      className="h-5 w-5 text-white/50 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand"
+                      className="h-5 w-5 text-white/50 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-track"
                     />
                   </span>
-                  <span className="mt-8 block text-2xl font-bold tracking-tight text-white sm:text-[1.75rem]">{pillar.label}</span>
+                  <span className="mt-4 block text-2xl font-bold tracking-tight text-white sm:text-[1.75rem]">{pillar.label}</span>
                   <span className="mt-3 block text-[0.9375rem] leading-relaxed text-white/65">{pillar.description}</span>
                   <span className="mt-auto flex items-center justify-between gap-3 pt-8 text-sm">
                     <span className="text-white/55">
                       <span className="font-semibold text-white tabular-nums">{count}</span> record{count === 1 ? "" : "s"} in the vault
                     </span>
-                    <span className={`font-semibold ${active ? "text-brand" : "text-white/60"}`}>
+                    <span className={`font-semibold ${active ? "text-track" : "text-white/60"}`}>
                       {active ? "Viewing ✓" : "View track"}
                     </span>
                   </span>
@@ -124,9 +132,12 @@ export function ShowcaseBand({ track, onTrackChange, onSelectEntry, vaultAnchor 
             {hasMetrics && (
               <dl className="mt-4 grid gap-4 sm:grid-cols-3">
                 {metrics.map((metric) => (
-                  <div key={metric.id} className="sc-glass flex flex-col-reverse gap-2 rounded-[24px] p-6">
+                  <div key={metric.id} className="sc-glass flex flex-col-reverse gap-2 rounded-[24px] border-t-2 border-t-track/70 p-6">
                     <dt className="text-sm text-white/60">{metric.label}</dt>
-                    <dd className="text-4xl font-bold tracking-tight text-white tabular-nums">{metric.value}</dd>
+                    <dd className="text-4xl font-bold tracking-tight text-white tabular-nums">
+                      {metric.value}
+                      <span aria-hidden="true" className="ml-1 text-track">.</span>
+                    </dd>
                   </div>
                 ))}
               </dl>

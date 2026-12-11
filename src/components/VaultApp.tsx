@@ -91,7 +91,9 @@ function VaultAppInner() {
   };
 
   return (
-    <>
+    // `data-track` drives the track atmosphere colours (see globals.css);
+    // `display: contents` keeps this wrapper out of layout entirely.
+    <div data-track={track} className="trk-root contents">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-background focus:px-4 focus:py-2 focus:text-sm"
@@ -136,7 +138,7 @@ function VaultAppInner() {
           <div>
             <p className="text-[clamp(1.75rem,1.3rem+1.8vw,2.75rem)] font-bold leading-tight tracking-tight text-white">
               {data.identity.name}
-              <span className="text-brand">.</span>
+              <span className="text-track transition-colors duration-500">.</span>
             </p>
             <p className="mt-2 max-w-md text-sm text-white/60">{data.identity.headline}</p>
           </div>
@@ -147,7 +149,7 @@ function VaultAppInner() {
                   <SafeLink
                     href={link.url}
                     allowedProtocols={["https:", "mailto:", "tel:"]}
-                    className="sc-glass inline-flex rounded-full px-4 py-2 text-sm font-semibold text-white transition-colors hover:border-brand hover:text-brand"
+                    className="sc-glass inline-flex rounded-full px-4 py-2 text-sm font-semibold text-white transition-colors hover:border-track hover:text-track"
                   >
                     {link.label}
                   </SafeLink>
@@ -166,7 +168,7 @@ function VaultAppInner() {
       <ErrorBoundary label="Evidence viewer">
         <EvidenceViewerModal entry={selectedEntry} onClose={() => setSelectedEntry(null)} />
       </ErrorBoundary>
-    </>
+    </div>
   );
 }
 

@@ -6,6 +6,7 @@ import Image from "next/image";
 import { isSafeUrl } from "@/security/urlGuard";
 import type { RoleTrack, TrackId } from "@/types/profile";
 import { useProfileData } from "./ProfileDataContext";
+import { LiveDot, TrackBackdrop, TrackTicker } from "./TrackFx";
 import { TrackSwitcher } from "./TrackSwitcher";
 
 interface HeroProps {
@@ -75,13 +76,34 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor }: HeroP
   const hasRating = typeof hero.rating === "number";
   const leftText = hero.quote ?? identity.summary;
 
+  // Ticker copy is assembled from real data only (labels, live counts,
+  // featured titles) plus neutral process verbs — no invented metrics.
+  const techTrack = data.tracks.find((candidate) => candidate.id === "tech-product-data");
+  const prTrack = data.tracks.find((candidate) => candidate.id === "events-media-leadership");
+  const techCount = index.queryVaultEntries({ track: "tech-product-data" }).length;
+  const prCount = index.queryVaultEntries({ track: "events-media-leadership" }).length;
+  const techTitles = index.getFeaturedEntries("tech-product-data", 3).map((entry) => `deploy → ${entry.title}`);
+  const prTitles = index.getFeaturedEntries("events-media-leadership", 3).map((entry) => `“${entry.title}”`);
+  const techItems = [
+    `$ vault query --track=tech-product-data`,
+    `${techCount} record${techCount === 1 ? "" : "s"} indexed`,
+    `${techTrack?.label ?? "Tech, Product & Data"} :: online`,
+    ...techTitles,
+    "pipeline: build → test → ship",
+    "streaming evidence…",
+  ];
+  const prItems = [
+    `On air · ${prTrack?.label ?? "Events, Media & Leadership"}`,
+    `${prCount} stor${prCount === 1 ? "y" : "ies"} in the press room`,
+    ...prTitles,
+    "stage · press · community",
+    "signal out → audiences in",
+  ];
+
   return (
     <section id="about" aria-labelledby="hero-heading" className="relative overflow-hidden pt-28 sm:pt-32">
-      {/* Soft amber wash behind the headline. Decorative. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-0 h-[520px] w-[920px] -translate-x-1/2 rounded-full bg-brand-soft/20 blur-3xl"
-      />
+      {/* Track-reactive atmosphere (data streams / signal ripples). Decorative. */}
+      <TrackBackdrop track={track} />
 
       <div className="ed-shell relative">
         <motion.div
@@ -94,7 +116,7 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor }: HeroP
           {hero.greeting && (
             <p className="sc-pill-outline relative">
               {hero.greeting}
-              <span aria-hidden="true" className="absolute -right-3 -top-3 text-lg text-brand">
+              <span aria-hidden="true" className="absolute -right-3 -top-3 text-lg text-track transition-colors duration-500">
                 ✦
               </span>
             </p>
@@ -104,8 +126,10 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor }: HeroP
             id="hero-heading"
             className="ed-display mt-6 max-w-5xl text-[clamp(2.6rem,1.2rem+6vw,6rem)] text-foreground"
           >
-            I&apos;m <span className="text-brand-display">{identity.name}</span>
-            <span className="text-brand-display">,</span>
+            I&apos;m{" "}
+            <span className="bg-gradient-to-r from-brand-display via-brand-display to-track-ink bg-clip-text text-transparent">
+              {identity.name},
+            </span>
           </h1>
           <p className="mt-4 max-w-3xl text-[clamp(1.15rem,0.95rem+0.9vw,1.75rem)] font-semibold leading-snug tracking-tight text-foreground/85 text-balance">
             {role}
@@ -114,9 +138,21 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor }: HeroP
           <div className="mt-8 max-w-full">
             <TrackSwitcher tracks={data.tracks} value={track} onChange={onTrackChange} />
           </div>
-          {activeTrack && track !== "all" && activeTrack.description && (
-            <p className="mt-3 text-sm text-muted">{activeTrack.description}</p>
-          )}
+          <p className="mt-4 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted" aria-live="polite">
+            <LiveDot />
+            <span className="font-semibold text-track-ink">
+              {track === "all" ? "Both tracks live" : `${activeTrack?.label ?? "Track"} lens`}
+            </span>
+            <span>
+              —{" "}
+              {track === "all"
+                ? "switch tracks to change the whole page's atmosphere."
+                : (activeTrack?.description ?? "")}
+            </span>
+          </p>
+          <div className="mt-5 flex w-full justify-center">
+            <TrackTicker track={track} techItems={techItems} prItems={prItems} />
+          </div>
         </motion.div>
 
         <div className="mt-10 grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-6">
@@ -144,7 +180,7 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor }: HeroP
           >
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 mx-auto aspect-[2/1] w-full rounded-t-full bg-gradient-to-b from-brand-soft to-brand"
+              className="absolute inset-x-0 bottom-0 mx-auto aspect-[2/1] w-full rounded-t-full bg-gradient-to-br from-brand-soft via-brand to-track transition-colors duration-700"
             />
             <div className="absolute bottom-0 left-1/2 h-[92%] w-[58%] -translate-x-1/2 overflow-hidden rounded-t-full border-[6px] border-b-0 border-background bg-obsidian shadow-2xl">
               {portraitUrl ? (
@@ -159,7 +195,7 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor }: HeroP
                 />
               ) : (
                 <div className="sc-mesh flex h-full w-full items-center justify-center">
-                  <span aria-hidden="true" className="text-[7rem] font-bold tracking-tighter text-brand">
+                  <span aria-hidden="true" className="bg-gradient-to-br from-brand to-track bg-clip-text text-[7rem] font-bold tracking-tighter text-transparent">
                     {initials(identity.name)}
                   </span>
                 </div>

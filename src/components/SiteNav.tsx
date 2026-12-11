@@ -61,7 +61,7 @@ export function SiteNav({ name, items }: SiteNavProps) {
     <a
       href="#main-content"
       aria-label={`${name} — back to top`}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold tracking-tight text-brand-foreground ring-4 ring-white/5 transition-transform hover:scale-105 motion-reduce:hover:scale-100"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-track text-sm font-bold tracking-tight text-brand-foreground ring-4 ring-track/25 transition-[transform,box-shadow] hover:scale-105 motion-reduce:hover:scale-100"
     >
       {monogram}
     </a>
