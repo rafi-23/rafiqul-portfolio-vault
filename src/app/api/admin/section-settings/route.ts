@@ -1,0 +1,38 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { sectionSettingSchema } from "@/data/adminSchema";
+import { readOverrides, writeOverrides } from "@/lib/vaultStorage";
+
+const sectionSettingsInputSchema = z.array(sectionSettingSchema);
+
+export async function GET(): Promise<NextResponse> {
+  const overrides = await readOverrides();
+  return NextResponse.json({ ok: true, sectionSettings: overrides.sectionSettings });
+}
+
+/** Full replace — the admin UI sends the whole reordered/toggled list. */
+export async function PUT(request: NextRequest): Promise<NextResponse> {
+  try {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json({ ok: false, error: "Invalid request body." }, { status: 400 });
+    }
+
+    const parsed = sectionSettingsInputSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { ok: false, error: "Validation failed.", fieldErrors: z.flattenError(parsed.error).fieldErrors },
+        { status: 400 },
+      );
+    }
+
+    const overrides = await readOverrides();
+    await writeOverrides({ ...overrides, sectionSettings: parsed.data });
+    return NextResponse.json({ ok: true, sectionSettings: parsed.data });
+  } catch (error) {
+    console.error("[admin/section-settings] unexpected error", error);
+    return NextResponse.json({ ok: false, error: "Something went wrong." }, { status: 500 });
+  }
+}

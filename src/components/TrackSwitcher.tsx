@@ -1,0 +1,42 @@
+"use client";
+
+import { motion } from "framer-motion";
+import { trackTransition } from "@/lib/motion";
+import type { RoleTrack, TrackId } from "@/types/profile";
+
+interface TrackSwitcherProps {
+  readonly tracks: readonly RoleTrack[];
+  readonly value: TrackId;
+  readonly onChange: (next: TrackId) => void;
+}
+
+export function TrackSwitcher({ tracks, value, onChange }: TrackSwitcherProps) {
+  return (
+    <div role="tablist" aria-label="Filter by role track" className="inline-flex gap-1 rounded-full border border-border bg-surface p-1">
+      {tracks.map((track) => {
+        const active = track.id === value;
+        return (
+          <button
+            key={track.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(track.id)}
+            className="relative rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 sm:py-2"
+          >
+            {active && (
+              <motion.span
+                layoutId="track-switcher-pill"
+                className="absolute inset-0 rounded-full bg-accent"
+                transition={trackTransition}
+              />
+            )}
+            <span className={`relative z-10 ${active ? "text-accent-foreground" : "text-foreground/80"}`}>
+              {track.label}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

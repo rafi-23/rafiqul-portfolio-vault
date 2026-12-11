@@ -1,26 +1,73 @@
 @import "tailwindcss";
 
+/*
+ * Editorial palette: warm paper / charcoal neutrals plus a single measured
+ * clay accent. Values mirror the design tokens recorded in
+ * src/data/profileData.ts (designTokens.palette) — keep the two in sync.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #faf7f2;
+  --foreground: #2a2623;
+  --surface: #f3eee6;
+  --border-color: #e2d9cb;
+  --accent: #a6552f;
+  --accent-foreground: #fff8f0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #1c1a18;
+    --foreground: #ece6dc;
+    --surface: #262320;
+    --border-color: #3a352f;
+    --accent: #d97d4a;
+    --accent-foreground: #1c1a18;
+  }
+}
+
+:root[data-theme="dark"] {
+  --background: #1c1a18;
+  --foreground: #ece6dc;
+  --surface: #262320;
+  --border-color: #3a352f;
+  --accent: #d97d4a;
+  --accent-foreground: #1c1a18;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-surface: var(--surface);
+  --color-border: var(--border-color);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --font-sans: var(--font-editorial-sans);
+  --font-mono: var(--font-editorial-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Consistent, visible keyboard focus using the single accent color. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Defense-in-depth: honor reduced-motion globally, in addition to the
+   per-component checks in src/lib/motion.ts. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
