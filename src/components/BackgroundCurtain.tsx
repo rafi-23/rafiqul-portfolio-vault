@@ -106,7 +106,7 @@ export function BackgroundCurtain() {
     <div aria-hidden="true" className="curtain-layer pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <div className="curtain-cols absolute">
         {Array.from({ length: CURTAIN_COLUMNS }, (_, i) => (
-          <span key={i} className="curtain-col block" style={{ animationDelay: `calc(${i} * var(--fold-dur) / -6)` }} />
+          <span key={i} className="curtain-col block" />
         ))}
       </div>
       <div className="curtain-sheen absolute inset-0" />
@@ -114,10 +114,10 @@ export function BackgroundCurtain() {
         <span className="block h-full w-full rounded-full bg-track/25 blur-[90px]" />
       </div>
       <div className="curtain-orb curtain-orb-b absolute h-[38vmax] w-[38vmax]">
-        <span className="block h-full w-full rounded-full bg-track-2/20 blur-[90px]" style={{ animationDelay: "-6s" }} />
+        <span className="block h-full w-full rounded-full bg-track-2/20 blur-[90px] [animation-delay:-6s]" />
       </div>
       <div className="curtain-orb curtain-orb-c absolute h-[32vmax] w-[32vmax]">
-        <span className="block h-full w-full rounded-full bg-brand/15 blur-[90px]" style={{ animationDelay: "-12s" }} />
+        <span className="block h-full w-full rounded-full bg-brand/15 blur-[90px] [animation-delay:-12s]" />
       </div>
       {/* Valance: a soft darker band where the curtain "hangs". */}
       <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-foreground/[0.06] to-transparent" />

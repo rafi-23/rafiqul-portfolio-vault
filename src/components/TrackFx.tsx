@@ -2,8 +2,8 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { Radio, Terminal } from "lucide-react";
-import type { CSSProperties } from "react";
 import type { TrackId } from "@/types/profile";
+import { useHydrated, useMotionTiming } from "./useHydrated";
 
 /*
  * Track-reactive decorative animation layer. Everything here is
@@ -20,22 +20,33 @@ import type { TrackId } from "@/types/profile";
 
 type FxKind = "tech" | "pr";
 
-function delay(seconds: number, extra?: CSSProperties): CSSProperties {
-  return { animationDelay: `${seconds}s`, ...extra };
-}
 
 // ---------------------------------------------------------------------------
 // Tech primitives
 // ---------------------------------------------------------------------------
 
-const STREAM_COLUMNS = [4, 11, 19, 27, 34, 66, 73, 81, 88, 95] as const;
+// Literal class names (not inline `left:` styles) so positions survive
+// the production CSP, which drops style attributes from server HTML.
+const STREAM_COLUMNS = [
+  "left-[4%]",
+  "left-[11%]",
+  "left-[19%]",
+  "left-[27%]",
+  "left-[34%]",
+  "left-[66%]",
+  "left-[73%]",
+  "left-[81%]",
+  "left-[88%]",
+  "left-[95%]",
+] as const;
 
 function DataStreams({ dense = false }: { readonly dense?: boolean }) {
+  const delay = useMotionTiming();
   const columns = dense ? STREAM_COLUMNS : STREAM_COLUMNS.filter((_, i) => i % 2 === 0);
   return (
     <>
       {columns.map((left, i) => (
-        <span key={left} className="absolute inset-y-0 w-px overflow-hidden bg-track/10" style={{ left: `${left}%` }}>
+        <span key={left} className={`absolute inset-y-0 w-px overflow-hidden bg-track/10 ${left}`}>
           <span
             className="trk-stream absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-track to-transparent"
             style={delay((i * 0.37) % 3.2, { animationDuration: `${2.6 + (i % 4) * 0.5}s` })}
@@ -48,6 +59,7 @@ function DataStreams({ dense = false }: { readonly dense?: boolean }) {
 
 /** Circuit traces with running dashes and pulsing junction nodes. */
 function CircuitTraces({ className }: { readonly className?: string }) {
+  const delay = useMotionTiming();
   const paths = [
     "M0 40 H120 L150 70 H260",
     "M0 110 H80 L110 80 H200 L230 110 H300",
@@ -97,16 +109,15 @@ function CircuitTraces({ className }: { readonly className?: string }) {
 // ---------------------------------------------------------------------------
 
 function SignalRipples({ className, rings = 4 }: { readonly className?: string; readonly rings?: number }) {
+  const delay = useMotionTiming();
   const period = 3.6;
   return (
     <span className={`pointer-events-none absolute ${className ?? ""}`}>
       {Array.from({ length: rings }, (_, i) => (
         <span
           key={i}
-          className="trk-ripple absolute inset-0 rounded-full border-2"
-          style={delay((period / rings) * i, {
-            borderColor: i % 2 === 0 ? "var(--track-accent)" : "var(--track-accent-2)",
-          })}
+          className={`trk-ripple absolute inset-0 rounded-full border-2 ${i % 2 === 0 ? "border-track" : "border-track-2"}`}
+          style={delay((period / rings) * i)}
         />
       ))}
     </span>
@@ -115,6 +126,7 @@ function SignalRipples({ className, rings = 4 }: { readonly className?: string; 
 
 /** Hub-and-spoke "stakeholder" network: outreach pulses run hub → nodes. */
 function OutreachNetwork({ className }: { readonly className?: string }) {
+  const delay = useMotionTiming();
   const hub: readonly [number, number] = [150, 100];
   const nodes: ReadonlyArray<readonly [number, number]> = [
     [40, 40],
@@ -157,17 +169,14 @@ function OutreachNetwork({ className }: { readonly className?: string }) {
 }
 
 function BroadcastBars({ count = 14, className }: { readonly count?: number; readonly className?: string }) {
+  const delay = useMotionTiming();
   return (
     <span className={`flex items-end gap-[3px] ${className ?? ""}`}>
       {Array.from({ length: count }, (_, i) => (
         <span
           key={i}
-          className="trk-bar block w-[3px] rounded-full"
-          style={delay(((i * 7) % count) * 0.08, {
-            height: "100%",
-            backgroundColor: i % 3 === 0 ? "var(--track-accent-2)" : "var(--track-accent)",
-            animationDuration: `${0.8 + (i % 5) * 0.12}s`,
-          })}
+          className={`trk-bar block h-full w-[3px] rounded-full ${i % 3 === 0 ? "bg-track-2" : "bg-track"}`}
+          style={delay(((i * 7) % count) * 0.08, { animationDuration: `${0.8 + (i % 5) * 0.12}s` })}
         />
       ))}
     </span>
@@ -200,37 +209,49 @@ function PrField() {
 
 /** Full-bleed hero backdrop that cross-fades between track atmospheres. */
 export function TrackBackdrop({ track }: { readonly track: TrackId }) {
+  // Cross-fade only after hydration so no Framer style attributes are
+  // server-rendered (the production CSP drops them).
+  const hydrated = useHydrated();
+  const scene = (
+    <>
+      {track === "tech-product-data" && <TechField />}
+      {track === "events-media-leadership" && <PrField />}
+      {track === "all" && (
+        <>
+          <div className="absolute inset-y-0 left-0 w-1/2 opacity-60 [mask-image:linear-gradient(to_right,black,transparent)]">
+            <div data-track="tech-product-data" className="absolute inset-0">
+              <TechField />
+            </div>
+          </div>
+          <div className="absolute inset-y-0 right-0 w-1/2 opacity-60 [mask-image:linear-gradient(to_left,black,transparent)]">
+            <div data-track="events-media-leadership" className="absolute inset-0">
+              <PrField />
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <div className="absolute left-1/2 top-0 h-[520px] w-[920px] -translate-x-1/2 rounded-full bg-track/20 blur-3xl transition-colors duration-700" />
       <div className="absolute -left-40 top-40 h-80 w-80 rounded-full bg-track-2/20 blur-3xl transition-colors duration-700" />
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={track}
-          className="absolute inset-0"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.45 }}
-        >
-          {track === "tech-product-data" && <TechField />}
-          {track === "events-media-leadership" && <PrField />}
-          {track === "all" && (
-            <>
-              <div className="absolute inset-y-0 left-0 w-1/2 opacity-60 [mask-image:linear-gradient(to_right,black,transparent)]">
-                <div data-track="tech-product-data" className="absolute inset-0">
-                  <TechField />
-                </div>
-              </div>
-              <div className="absolute inset-y-0 right-0 w-1/2 opacity-60 [mask-image:linear-gradient(to_left,black,transparent)]">
-                <div data-track="events-media-leadership" className="absolute inset-0">
-                  <PrField />
-                </div>
-              </div>
-            </>
-          )}
-        </motion.div>
-      </AnimatePresence>
+      {hydrated ? (
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={track}
+            className="absolute inset-0"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.45 }}
+          >
+            {scene}
+          </motion.div>
+        </AnimatePresence>
+      ) : (
+        <div className="absolute inset-0">{scene}</div>
+      )}
     </div>
   );
 }

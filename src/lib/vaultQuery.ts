@@ -185,15 +185,28 @@ export function createVaultIndex(entries: readonly VaultEntry[], cvProfiles: rea
   const byKind = new Map<VaultEntryKind, VaultEntry[]>();
   const byTrack = new Map<TrackId, VaultEntry[]>();
 
+  // Lookups by id see every non-private entry; every *listing* (kinds,
+  // tracks, explorer, featured, metrics, tags/years) sees only public
+  // ones. Private entries are excluded from both, defensively — they're
+  // already stripped server-side in resolveProfileData.
+  const listed = entries.filter((entry) => entry.visibility === "public");
   for (const entry of entries) {
-    byId.set(entry.id, entry);
+    if (entry.visibility !== "private") {
+      byId.set(entry.id, entry);
+    }
+  }
+  for (const entry of listed) {
     pushTo(byKind, entry.kind, entry);
-    for (const trackId of entry.trackIds) {
+    // An entry filed under "all" belongs to every specific track too.
+    const trackIds: readonly TrackId[] = entry.trackIds.includes("all")
+      ? ["tech-product-data", "events-media-leadership"]
+      : entry.trackIds;
+    for (const trackId of trackIds) {
       pushTo(byTrack, trackId, entry);
     }
   }
 
-  const explorerEntries = entries.filter((entry): entry is ExplorerEntry => isExplorerKind(entry.kind));
+  const explorerEntries = listed.filter((entry): entry is ExplorerEntry => isExplorerKind(entry.kind));
 
   const tagSet = new Set<string>();
   const yearSet = new Set<number>();
@@ -211,7 +224,7 @@ export function createVaultIndex(entries: readonly VaultEntry[], cvProfiles: rea
 
   function entriesForTrack(track: TrackId): readonly VaultEntry[] {
     if (track === "all") {
-      return entries;
+      return listed;
     }
     return byTrack.get(track) ?? [];
   }
@@ -285,7 +298,7 @@ export function createVaultIndex(entries: readonly VaultEntry[], cvProfiles: rea
       const normalizedQuery = options.query?.trim().toLowerCase() ?? "";
 
       return explorerEntries
-        .filter((entry) => track === "all" || entry.trackIds.includes(track))
+        .filter((entry) => track === "all" || entry.trackIds.includes(track) || entry.trackIds.includes("all"))
         .filter((entry) => type === "all" || entry.kind === type)
         .filter((entry) => !options.tag || (entry.tags ?? []).includes(options.tag))
         .filter((entry) => options.year === undefined || getEntryYear(entry) === options.year)

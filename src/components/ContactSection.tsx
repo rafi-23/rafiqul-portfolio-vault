@@ -27,7 +27,7 @@ export function ContactSection() {
         />
 
         <div className="ed-panel p-6 sm:p-10">
-          <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             {identity.contactLinks.length > 0 && (
               <div>
                 <p className="ed-eyebrow">Direct</p>

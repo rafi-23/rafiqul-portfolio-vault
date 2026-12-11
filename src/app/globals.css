@@ -736,6 +736,45 @@ input[type="radio"] {
   animation: trk-live 1.6s ease-out infinite;
 }
 
+/* ---------- Entrance + scroll reveal (CSS-only, CSP-safe) ----------
+ * Class-driven so server HTML carries no style attributes (the production
+ * CSP drops them). `.sc-reveal` uses a scroll-driven timeline where
+ * supported; elsewhere content simply renders in place.
+ */
+@keyframes sc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sc-rise {
+  animation: sc-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sc-rise-delay-1 {
+  animation-delay: 120ms;
+}
+@keyframes sc-reveal {
+  from {
+    opacity: 0.35;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@supports (animation-timeline: view()) {
+  .sc-reveal {
+    animation: sc-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 28%;
+  }
+}
+
 /* ---------- Background curtain ----------
  * Fixed, full-viewport, behind all content (`-z-10`). Tinted by the track
  * palette; its glow orbs glide toward the active track's side of the
@@ -789,9 +828,24 @@ input[type="radio"] {
     ),
     linear-gradient(to bottom, color-mix(in srgb, var(--track-accent) 18%, transparent), transparent 45%);
   transform-origin: top center;
-  /* Per-column phase offset is set inline (animation-delay). */
   animation: curtain-fold var(--fold-dur) ease-in-out infinite alternate;
 }
+/* Per-column phase offsets live in the stylesheet (not inline styles,
+   which the production CSP drops from server HTML). */
+.curtain-col:nth-child(1) { animation-delay: calc(var(--fold-dur) * 0/6); }
+.curtain-col:nth-child(2) { animation-delay: calc(var(--fold-dur) * -1/6); }
+.curtain-col:nth-child(3) { animation-delay: calc(var(--fold-dur) * -2/6); }
+.curtain-col:nth-child(4) { animation-delay: calc(var(--fold-dur) * -3/6); }
+.curtain-col:nth-child(5) { animation-delay: calc(var(--fold-dur) * -4/6); }
+.curtain-col:nth-child(6) { animation-delay: calc(var(--fold-dur) * -5/6); }
+.curtain-col:nth-child(7) { animation-delay: calc(var(--fold-dur) * -6/6); }
+.curtain-col:nth-child(8) { animation-delay: calc(var(--fold-dur) * -7/6); }
+.curtain-col:nth-child(9) { animation-delay: calc(var(--fold-dur) * -8/6); }
+.curtain-col:nth-child(10) { animation-delay: calc(var(--fold-dur) * -9/6); }
+.curtain-col:nth-child(11) { animation-delay: calc(var(--fold-dur) * -10/6); }
+.curtain-col:nth-child(12) { animation-delay: calc(var(--fold-dur) * -11/6); }
+.curtain-col:nth-child(13) { animation-delay: calc(var(--fold-dur) * -12/6); }
+.curtain-col:nth-child(14) { animation-delay: calc(var(--fold-dur) * -13/6); }
 @keyframes curtain-fold {
   from {
     transform: scaleX(0.9) translateY(calc(var(--fold-amp) * -1));
@@ -933,6 +987,8 @@ input[type="radio"] {
     transition: none;
   }
   /* Curtain + stage: static poses, no sway/drift/typing/gestures. */
+  .sc-rise,
+  .sc-reveal,
   .curtain-col,
   .curtain-sheen,
   .curtain-orb > span,

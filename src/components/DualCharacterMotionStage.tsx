@@ -2,11 +2,12 @@
 
 import { Code2, Megaphone } from "lucide-react";
 import { PR_TICKER, STAGE_COPY, TECH_TICKER } from "@/data/reelCopy";
-import { useId, type CSSProperties } from "react";
+import { useId } from "react";
 import type { RoleTrack, TrackId } from "@/types/profile";
 import { CurtainToggle } from "./BackgroundCurtain";
 import { useProfileData } from "./ProfileDataContext";
 import { LiveDot } from "./TrackFx";
+import { useMotionTiming } from "./useHydrated";
 
 /*
  * Two original, geometric SVG characters animated purely with CSS
@@ -21,11 +22,9 @@ const HAIR = "#2a1d16";
 const ACCENT = "var(--track-accent)";
 const ACCENT_2 = "var(--track-accent-2)";
 
-function d(seconds: number): CSSProperties {
-  return { animationDelay: `${seconds}s` };
-}
 
 function TechCoderScene() {
+  const d = useMotionTiming();
   const clipId = `stg-screen-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const codeLines = [70, 46, 92, 58, 34, 80, 64, 50];
   const chips = STAGE_COPY.tech.chips;
@@ -118,10 +117,11 @@ function TechCoderScene() {
 }
 
 function PrBroadcasterScene() {
-  const [press, summit, reel] = STAGE_COPY.pr.relays;
+  const d = useMotionTiming();
+  const [press, cues, reel] = STAGE_COPY.pr.relays;
   const relays: ReadonlyArray<{ readonly x: number; readonly y: number; readonly label: string }> = [
     { x: 300, y: 54, label: press },
-    { x: 326, y: 132, label: summit },
+    { x: 326, y: 132, label: cues },
     { x: 292, y: 206, label: reel },
   ];
   const mouth = { x: 214, y: 104 };
@@ -156,6 +156,25 @@ function PrBroadcasterScene() {
           style={d(delaySeconds)}
         />
       ))}
+
+      {/* Cue sheet on a stand: cues tick off one by one */}
+      <g>
+        <rect x="18" y="150" width="4" height="86" fill="#2e2e2e" />
+        <rect x="2" y="118" width="40" height="52" rx="4" fill="#f5f2ee" transform="rotate(-6 22 144)" />
+        <rect x="14" y="114" width="16" height="7" rx="2" fill="#555" transform="rotate(-6 22 144)" />
+        {[0, 1, 2, 3].map((row) => (
+          <g key={row} transform="rotate(-6 22 144)">
+            <rect x="8" y={128 + row * 9} width="4" height="4" rx="1" className="stg-key" fill={row % 2 ? ACCENT_2 : ACCENT} style={d(row * 0.3)} />
+            <rect x="15" y={128.5 + row * 9} width={20 - (row % 2) * 6} height="3" rx="1.5" fill="#9a948d" />
+          </g>
+        ))}
+      </g>
+
+      {/* Campaign-reel signal: a film frame that flickers on air */}
+      <g className="stg-key" style={d(0.6)}>
+        <rect x="236" y="222" width="34" height="22" rx="3" fill="#0b0b0b" stroke={ACCENT_2} strokeWidth="1.5" />
+        <polygon points="249,227 249,239 259,233" fill={ACCENT} />
+      </g>
 
       {/* Broadcaster */}
       <g className="stg-part stg-bob">
@@ -296,7 +315,7 @@ export function DualCharacterMotionStage({ track, onTrackChange }: DualCharacter
           </div>
           <CurtainToggle />
         </div>
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <StagePanel trackInfo={techTrack} trackId="tech-product-data" activeTrack={track} onTrackChange={onTrackChange} />
           <StagePanel trackInfo={prTrack} trackId="events-media-leadership" activeTrack={track} onTrackChange={onTrackChange} />
         </div>

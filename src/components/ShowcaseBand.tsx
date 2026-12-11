@@ -8,6 +8,7 @@ import type { VaultEntry } from "@/types/vault";
 import { PendingBadge } from "./PendingBadge";
 import { useProfileData } from "./ProfileDataContext";
 import { SafeLink } from "./SafeLink";
+import { useHydrated } from "./useHydrated";
 import { LiveDot, PillarMotif } from "./TrackFx";
 
 interface ShowcaseBandProps {
@@ -24,12 +25,6 @@ const EASE: readonly [number, number, number, number] = [0.22, 1, 0.36, 1];
  * opacity-0 initial state, so it stays readable even if the
  * IntersectionObserver never fires (no JS, headless renderers, print).
  */
-const inView = {
-  initial: { y: 28 },
-  whileInView: { y: 0 },
-  viewport: { once: true, margin: "-60px" },
-} as const;
-
 /**
  * Obsidian band under the hero: the role tracks as "pillars" (each one a
  * shortcut into the track filter), live vault counts, featured work and
@@ -47,6 +42,92 @@ export function ShowcaseBand({ track, onTrackChange, onSelectEntry, vaultAnchor 
     ? index.getEntryById(recommendedProfile.cvEntryId ?? recommendedProfile.videoEntryId ?? "")
     : undefined;
   const hasMetrics = metrics.some((metric) => metric.value > 0);
+  // Framer only after hydration: its SSR output carries style attributes,
+  // which the production CSP drops (see useHydrated).
+  const hydrated = useHydrated();
+
+  const trackDetails = (
+    <>
+      {hasMetrics && (
+        <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {metrics.map((metric) => (
+            <div key={metric.id} className="sc-glass flex flex-col-reverse gap-2 rounded-[24px] border-t-2 border-t-track/70 p-6">
+              <dt className="text-sm text-white/60">{metric.label}</dt>
+              <dd className="text-4xl font-bold tracking-tight text-white tabular-nums">
+                {metric.value}
+                <span aria-hidden="true" className="ml-1 text-track">.</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {(featured.length > 0 || recommendedProfile) && (
+        <div className="mt-12 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          {recommendedProfile && (
+            <article className="sc-glass flex flex-col rounded-[28px] p-7">
+              <div className="flex items-center justify-between gap-3">
+                <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-brand uppercase">
+                  <FileBadge aria-hidden="true" className="h-4 w-4" />
+                  Recommended CV
+                </p>
+                {recommendedEntry && isPending(recommendedEntry) && <PendingBadge />}
+              </div>
+              <h3 className="mt-5 text-2xl font-bold leading-tight tracking-tight text-white">{recommendedProfile.headline}</h3>
+              <p className="mt-3 text-[0.9375rem] leading-relaxed text-white/65">{recommendedProfile.summary}</p>
+              <div className="mt-auto flex flex-wrap gap-2 pt-7">
+                {recommendedEntry && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectEntry(recommendedEntry)}
+                    className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-brand-foreground transition-colors hover:bg-white"
+                  >
+                    Open document
+                  </button>
+                )}
+                {recommendedEntry?.kind === "cv" && !isPending(recommendedEntry) && (
+                  <SafeLink
+                    href={recommendedEntry.fileUrl}
+                    download
+                    className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:border-white"
+                  >
+                    Download
+                  </SafeLink>
+                )}
+              </div>
+            </article>
+          )}
+
+          {featured.length > 0 && (
+            <div className={recommendedProfile ? "" : "lg:col-span-2"}>
+              <p className="text-xs font-semibold tracking-wide text-white/60 uppercase">Selected works</p>
+              <ol className="mt-4 grid grid-cols-1 gap-3">
+                {featured.map((entry, position) => (
+                  <li key={entry.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectEntry(entry)}
+                      className="sc-glass group grid w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[20px] px-5 py-4 text-left transition-colors hover:border-brand/60"
+                    >
+                      <span className="font-mono text-xs text-brand">{String(position + 1).padStart(2, "0")}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-base font-semibold text-white">{entry.title}</span>
+                        <span className="mt-0.5 block line-clamp-1 text-sm text-white/55">{entry.description}</span>
+                      </span>
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className="h-4 w-4 text-white/50 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand"
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
 
   return (
     <section
@@ -56,7 +137,7 @@ export function ShowcaseBand({ track, onTrackChange, onSelectEntry, vaultAnchor 
     >
       <div aria-hidden="true" className="sc-mesh pointer-events-none absolute inset-0" />
       <div className="ed-shell relative py-16 md:py-24">
-        <motion.header {...inView} transition={{ duration: 0.55, ease: EASE }} className="flex flex-wrap items-end justify-between gap-6">
+        <header className="sc-reveal flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white/80">
               <LiveDot className="h-1.5 w-1.5" />
@@ -79,9 +160,9 @@ export function ShowcaseBand({ track, onTrackChange, onSelectEntry, vaultAnchor 
               <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
             </a>
           )}
-        </motion.header>
+        </header>
 
-        <ul className="mt-12 grid gap-4 md:grid-cols-2">
+        <ul className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2">
           {pillars.map((pillar, position) => {
             const count = index.queryVaultEntries({ track: pillar.id }).length;
             const active = track === pillar.id;
@@ -90,7 +171,7 @@ export function ShowcaseBand({ track, onTrackChange, onSelectEntry, vaultAnchor 
             const running = active || track === "all";
             const motif = pillar.id === "tech-product-data" ? "tech" : "pr";
             return (
-              <motion.li key={pillar.id} {...inView} transition={{ duration: 0.55, delay: 0.08 * position, ease: EASE }}>
+              <li key={pillar.id} className="sc-reveal">
                 <button
                   type="button"
                   data-track={pillar.id}
@@ -119,99 +200,28 @@ export function ShowcaseBand({ track, onTrackChange, onSelectEntry, vaultAnchor 
                     </span>
                   </span>
                 </button>
-              </motion.li>
+              </li>
             );
           })}
         </ul>
 
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={track}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.25, ease: EASE }}
-          >
-            {hasMetrics && (
-              <dl className="mt-4 grid gap-4 sm:grid-cols-3">
-                {metrics.map((metric) => (
-                  <div key={metric.id} className="sc-glass flex flex-col-reverse gap-2 rounded-[24px] border-t-2 border-t-track/70 p-6">
-                    <dt className="text-sm text-white/60">{metric.label}</dt>
-                    <dd className="text-4xl font-bold tracking-tight text-white tabular-nums">
-                      {metric.value}
-                      <span aria-hidden="true" className="ml-1 text-track">.</span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-
-            {(featured.length > 0 || recommendedProfile) && (
-              <div className="mt-12 grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-                {recommendedProfile && (
-                  <article className="sc-glass flex flex-col rounded-[28px] p-7">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-brand uppercase">
-                        <FileBadge aria-hidden="true" className="h-4 w-4" />
-                        Recommended CV
-                      </p>
-                      {recommendedEntry && isPending(recommendedEntry) && <PendingBadge />}
-                    </div>
-                    <h3 className="mt-5 text-2xl font-bold leading-tight tracking-tight text-white">{recommendedProfile.headline}</h3>
-                    <p className="mt-3 text-[0.9375rem] leading-relaxed text-white/65">{recommendedProfile.summary}</p>
-                    <div className="mt-auto flex flex-wrap gap-2 pt-7">
-                      {recommendedEntry && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectEntry(recommendedEntry)}
-                          className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-brand-foreground transition-colors hover:bg-white"
-                        >
-                          Open document
-                        </button>
-                      )}
-                      {recommendedEntry?.kind === "cv" && !isPending(recommendedEntry) && (
-                        <SafeLink
-                          href={recommendedEntry.fileUrl}
-                          download
-                          className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:border-white"
-                        >
-                          Download
-                        </SafeLink>
-                      )}
-                    </div>
-                  </article>
-                )}
-
-                {featured.length > 0 && (
-                  <div className={recommendedProfile ? "" : "lg:col-span-2"}>
-                    <p className="text-xs font-semibold tracking-wide text-white/60 uppercase">Selected works</p>
-                    <ol className="mt-4 grid gap-3">
-                      {featured.map((entry, position) => (
-                        <li key={entry.id}>
-                          <button
-                            type="button"
-                            onClick={() => onSelectEntry(entry)}
-                            className="sc-glass group grid w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[20px] px-5 py-4 text-left transition-colors hover:border-brand/60"
-                          >
-                            <span className="font-mono text-xs text-brand">{String(position + 1).padStart(2, "0")}</span>
-                            <span className="min-w-0">
-                              <span className="block truncate text-base font-semibold text-white">{entry.title}</span>
-                              <span className="mt-0.5 block line-clamp-1 text-sm text-white/55">{entry.description}</span>
-                            </span>
-                            <ArrowUpRight
-                              aria-hidden="true"
-                              className="h-4 w-4 text-white/50 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand"
-                            />
-                          </button>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                )}
-              </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
+        {hydrated ? (
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={track}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: EASE }}
+            >
+              {trackDetails}
+            </motion.div>
+          </AnimatePresence>
+        ) : (
+          <div>
+            {trackDetails}
+          </div>
+        )}
       </div>
     </section>
   );

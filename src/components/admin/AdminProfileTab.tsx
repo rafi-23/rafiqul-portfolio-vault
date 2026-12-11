@@ -207,15 +207,15 @@ export function AdminProfileTab() {
       <div className="space-y-4">
         <h3 className="font-serif text-xl text-foreground">Hero & profile</h3>
         <LabeledField label="Headline (leave blank to use the default)" value={headline} onChange={setHeadline} />
-        <div>
-          <label className="ed-label">Summary (leave blank to use the default)</label>
+        <label className="block text-sm">
+          <span className="ed-label">Summary (leave blank to use the default)</span>
           <textarea
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
             rows={3}
             className="ed-input mt-1"
           />
-        </div>
+        </label>
         <LabeledField label="Location (leave blank to use the default)" value={location} onChange={setLocation} />
       </div>
 

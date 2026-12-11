@@ -1,18 +1,10 @@
 import "server-only";
 
 import { profileData } from "@/data/profileData";
+import { normalizeSectionSettings } from "./sectionSettings";
 import { readOverrides } from "./vaultStorage";
 import type { Identity } from "@/types/profile";
-import type { CoreSectionId, ProfileOverrides, ResolvedProfileData, SectionSetting } from "@/types/adminStore";
-
-const DEFAULT_CORE_SECTION_ORDER: readonly CoreSectionId[] = [
-  "hero",
-  "cvs",
-  "career",
-  "education-awards",
-  "vault-explorer",
-  "contact",
-];
+import type { ProfileOverrides, ResolvedProfileData } from "@/types/adminStore";
 
 function mergeIdentity(base: Identity, overrides: ProfileOverrides): Identity {
   return {
@@ -24,22 +16,6 @@ function mergeIdentity(base: Identity, overrides: ProfileOverrides): Identity {
   };
 }
 
-function defaultSectionSettings(customSectionIds: readonly string[]): SectionSetting[] {
-  const core: SectionSetting[] = DEFAULT_CORE_SECTION_ORDER.map((id, index) => ({
-    kind: "core",
-    id,
-    visible: true,
-    order: index,
-  }));
-  const custom: SectionSetting[] = customSectionIds.map((id, index) => ({
-    kind: "custom",
-    id,
-    visible: true,
-    order: core.length + index,
-  }));
-  return [...core, ...custom];
-}
-
 /**
  * Merges the static, build-time `profileData` with the runtime admin
  * overrides into what the public page actually renders. Call this from a
@@ -49,10 +25,7 @@ function defaultSectionSettings(customSectionIds: readonly string[]): SectionSet
 export async function resolveProfileData(): Promise<ResolvedProfileData> {
   const overrides = await readOverrides();
 
-  const sectionSettings =
-    overrides.sectionSettings.length > 0
-      ? overrides.sectionSettings
-      : defaultSectionSettings(overrides.customSections.map((section) => section.id));
+  const sectionSettings = normalizeSectionSettings(overrides.sectionSettings, overrides.customSections);
 
   return {
     ...profileData,
@@ -63,8 +36,14 @@ export async function resolveProfileData(): Promise<ResolvedProfileData> {
       ...overrides.profileOverrides.hero,
       portraitUrl: overrides.profileOverrides.hero?.portraitUrl ?? profileData.identity.avatarUrl,
     },
-    entries: [...profileData.entries, ...overrides.vaultItems],
-    customSections: overrides.customSections,
+    // `private` entries are dropped here, server-side, so they never reach
+    // the client payload; `unlisted` ones stay addressable by id (e.g. a
+    // CV profile's cvEntryId) but are kept out of listings by vaultQuery.
+    entries: [...profileData.entries, ...overrides.vaultItems].filter((entry) => entry.visibility !== "private"),
+    // Only sections that will actually render are shipped to the client.
+    customSections: overrides.customSections.filter((section) =>
+      sectionSettings.some((setting) => setting.kind === "custom" && setting.id === section.id && setting.visible),
+    ),
     sectionSettings,
   };
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { ArrowUpRight, Quote, Star } from "lucide-react";
 import Image from "next/image";
 import { PR_TICKER, REEL_CHAPTERS, REEL_CUT_NAME, TECH_TICKER } from "@/data/reelCopy";
@@ -21,12 +20,6 @@ interface HeroProps {
 
 /** Same resolution base vaultSchema.ts uses to accept root-relative upload paths. */
 const ASSET_BASE_URL = "https://example.com";
-const EASE: readonly [number, number, number, number] = [0.22, 1, 0.36, 1];
-
-const riseIn = {
-  initial: { opacity: 0, y: 16 },
-  animate: { opacity: 1, y: 0 },
-};
 
 function RatingStars({ rating }: { readonly rating: number }) {
   const rounded = Math.round(rating);
@@ -102,9 +95,9 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor, behindA
     <section id="about" aria-labelledby="hero-heading" className="relative overflow-hidden pt-28 pb-6 sm:pt-32">
       <TrackBackdrop track={track} />
 
-      <div className="ed-shell relative grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12">
+      <div className="ed-shell relative grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12">
         {/* ---- Ivory side: copy + chapter triggers ---- */}
-        <motion.div variants={riseIn} initial="initial" animate="animate" transition={{ duration: 0.5, ease: EASE }}>
+        <div className="sc-rise">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             {hero.greeting && (
               <p className="sc-pill-outline relative">
@@ -131,7 +124,7 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor, behindA
           </p>
 
           <nav aria-label="Reel chapters" className="mt-8">
-            <ol className="grid gap-2 sm:grid-cols-2">
+            <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {REEL_CHAPTERS.map((chapter) => {
                 const isActive = chapter.target === track;
                 const tone = isActive
@@ -180,15 +173,11 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor, behindA
           <div className="mt-6">
             <TrackTicker track={track} techItems={techItems} prItems={prItems} />
           </div>
-        </motion.div>
+        </div>
 
         {/* ---- Obsidian side: backlit portrait frame ---- */}
-        <motion.div
-          variants={riseIn}
-          initial="initial"
-          animate="animate"
-          transition={{ duration: 0.6, delay: 0.1, ease: EASE }}
-          className="sc-obsidian relative isolate mx-auto w-full max-w-[540px] overflow-hidden rounded-[36px] border border-white/10 shadow-[0_40px_80px_-40px_rgb(0_0_0/0.7)]"
+        <div
+          className="sc-rise sc-rise-delay-1 sc-obsidian relative isolate mx-auto w-full max-w-[540px] overflow-hidden rounded-[36px] border border-white/10 shadow-[0_40px_80px_-40px_rgb(0_0_0/0.7)]"
         >
           {/* Film-strip sprockets */}
           {(["left-2.5", "right-2.5"] as const).map((side) => (
@@ -223,7 +212,9 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor, behindA
                 priority
                 sizes="(min-width: 1024px) 470px, 90vw"
                 unoptimized={portraitIsRemote}
-                className="object-cover object-top contrast-110"
+                // Explicit fill layout: next/image's own inline `style` is
+                // dropped from server HTML by the production CSP.
+                className="absolute inset-0 h-full w-full object-cover object-top contrast-110"
               />
             ) : (
               <Silhouette />
@@ -291,7 +282,7 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor, behindA
               </aside>
             )}
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );

@@ -13,6 +13,8 @@ interface FormState {
   tags: string;
   trackTech: boolean;
   trackEvents: boolean;
+  visibility: "public" | "unlisted" | "private";
+  featured: boolean;
   date: string;
   fileUrl: string;
   format: "pdf" | "docx";
@@ -42,6 +44,8 @@ function emptyForm(): FormState {
     tags: "",
     trackTech: true,
     trackEvents: false,
+    visibility: "public",
+    featured: false,
     date: today,
     fileUrl: "",
     format: "pdf",
@@ -74,8 +78,20 @@ function toList(input: string): string[] {
     .filter((item) => item.length > 0);
 }
 
-function formToEntry(form: FormState, existingId?: string): VaultEntry {
-  const id = existingId ?? `${form.kind}-${slugify(form.title)}`;
+/**
+ * Builds the entry to save. When editing, the result is layered over the
+ * existing entry (same kind only) so fields this form doesn't expose —
+ * `order`, `sourceStatus`, `highlights`, extra project links, `endDate`,
+ * the original `createdAt`, etc. — survive an edit instead of being
+ * silently dropped. The server re-validates and strips anything foreign.
+ */
+function formToEntry(form: FormState, existing?: VaultEntry): VaultEntry {
+  const built = buildEntryFromForm(form, existing);
+  return existing && existing.kind === built.kind ? ({ ...existing, ...built } as VaultEntry) : built;
+}
+
+function buildEntryFromForm(form: FormState, existing?: VaultEntry): VaultEntry {
+  const id = existing?.id ?? `${form.kind}-${slugify(form.title)}`;
   const trackIds = [
     ...(form.trackTech ? (["tech-product-data"] as const) : []),
     ...(form.trackEvents ? (["events-media-leadership"] as const) : []),
@@ -85,9 +101,10 @@ function formToEntry(form: FormState, existingId?: string): VaultEntry {
     title: form.title,
     description: form.description,
     tags: toList(form.tags).length > 0 ? toList(form.tags) : undefined,
-    visibility: "public" as const,
+    visibility: form.visibility,
+    featured: form.featured ? true : undefined,
     trackIds: trackIds.length > 0 ? trackIds : (["tech-product-data"] as const),
-    createdAt: form.date,
+    createdAt: existing?.createdAt ?? form.date,
     updatedAt: form.date,
   };
 
@@ -245,7 +262,8 @@ export function AdminVaultItemsTab() {
     setSubmitting(true);
     setFormError(null);
     try {
-      const entry = formToEntry(form, editingId ?? undefined);
+      const existing = editingId ? adminItems.find((item) => item.id === editingId) : undefined;
+      const entry = formToEntry(form, existing);
       const url = editingId ? `/api/admin/vault-items/${editingId}` : "/api/admin/vault-items";
       const response = await fetch(url, {
         method: editingId ? "PATCH" : "POST",
@@ -373,6 +391,8 @@ function entryToForm(item: VaultEntry): FormState {
     tags: (item.tags ?? []).join(", "),
     trackTech,
     trackEvents,
+    visibility: item.visibility,
+    featured: item.featured ?? false,
   };
 
   switch (item.kind) {
@@ -520,15 +540,15 @@ function ItemForm({ form, onChange, onSubmit, onCancel, submitting, error, isEdi
         <LabeledInput label="Tags (comma-separated)" value={form.tags} onChange={(value) => set("tags", value)} />
       </div>
 
-      <div>
-        <label className="ed-label">Summary</label>
+      <label className="block text-sm">
+        <span className="ed-label">Summary</span>
         <textarea
           value={form.description}
           onChange={(event) => set("description", event.target.value)}
           rows={3}
           className="ed-input mt-1"
         />
-      </div>
+      </label>
 
       <div className="flex gap-4">
         <label className="flex items-center gap-2 text-sm text-foreground">
@@ -538,6 +558,19 @@ function ItemForm({ form, onChange, onSubmit, onCancel, submitting, error, isEdi
         <label className="flex items-center gap-2 text-sm text-foreground">
           <input type="checkbox" checked={form.trackEvents} onChange={(event) => set("trackEvents", event.target.checked)} />
           Events, Media & Leadership
+        </label>
+      </div>
+
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+        <LabeledSelect
+          label="Visibility (private = never sent to visitors; unlisted = hidden from lists)"
+          value={form.visibility}
+          onChange={(value) => set("visibility", value as FormState["visibility"])}
+          options={["public", "unlisted", "private"]}
+        />
+        <label className="flex items-center gap-2 pb-2 text-sm text-foreground">
+          <input type="checkbox" checked={form.featured} onChange={(event) => set("featured", event.target.checked)} />
+          Featured (shown in “Selected works”)
         </label>
       </div>
 

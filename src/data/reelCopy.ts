@@ -67,6 +67,8 @@ export const PR_TICKER: readonly string[] = [
   "ON AIR · PR & Stage",
   "PUNAB ▸ event run-of-show",
   "press coordination → media briefings",
+  "cue sheet ▸ stand by → go",
+  "campaign reel ▸ signal out",
   "Airloom ▸ cut → grade → export",
   "stage · press · community",
   "signal out → audiences in",
@@ -81,8 +83,8 @@ export const STAGE_COPY = {
   },
   pr: {
     name: "PR & Stage",
-    channels: "Press · Summit · Reel",
-    blurb: "Coordinating PUNAB events and press, and cutting video for Airloom.",
-    relays: ["PRESS", "SUMMIT", "REEL"],
+    channels: "Press · Cue sheets · Campaign reel",
+    blurb: "Coordinating PUNAB events and press from the cue sheet, and cutting campaign video for Airloom.",
+    relays: ["PRESS", "CUES", "REEL"],
   },
 } as const;
