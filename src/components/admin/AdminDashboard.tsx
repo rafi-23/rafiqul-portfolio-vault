@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminBackupTab } from "./AdminBackupTab";
+import { AdminMessagesTab } from "./AdminMessagesTab";
 import { AdminProfileTab } from "./AdminProfileTab";
 import { AdminSectionsTab } from "./AdminSectionsTab";
 import { AdminVaultItemsTab } from "./AdminVaultItemsTab";
@@ -27,6 +28,12 @@ const TABS = [
     label: "Custom Sections",
     title: "Custom sections",
     description: "Compose your own sections as cards, a list, a timeline, or a media grid.",
+  },
+  {
+    id: "messages",
+    label: "Messages",
+    title: "Messages",
+    description: "Notes sent through the contact form — read, reply, mark and delete.",
   },
   {
     id: "backup",
@@ -112,6 +119,7 @@ export function AdminDashboard() {
             {tab === "vault-items" && <AdminVaultItemsTab />}
             {tab === "profile" && <AdminProfileTab />}
             {tab === "sections" && <AdminSectionsTab />}
+            {tab === "messages" && <AdminMessagesTab />}
             {tab === "backup" && <AdminBackupTab />}
           </div>
         </main>

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { contactFormSchema } from "@/lib/contactSchema";
+import { addMessage, MessageStoreUnavailableError } from "@/lib/messageStore";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 const RATE_LIMIT_MAX_REQUESTS = 5;
@@ -63,15 +64,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return successResponse();
     }
 
-    // TODO: wire a real email provider here (e.g. Resend, or SMTP via
-    // Nodemailer) using server-only credentials from process.env. Until
-    // that's configured, submissions are fully validated, rate-limited,
-    // and logged server-side — nothing is silently "sent" that isn't.
-    console.info("[contact] new submission", {
-      name: parsed.data.name,
-      email: parsed.data.email,
-      messageLength: parsed.data.message.length,
-    });
+    // Persist first — the visitor only sees "received" once the message is
+    // actually stored (Supabase, or the local file in dev). Where no store
+    // exists (Vercel production without Supabase) this fails honestly with
+    // 503 rather than dropping the message. Only metadata is logged.
+    try {
+      const saved = await addMessage(parsed.data);
+      console.info("[contact] message stored", { id: saved.id, messageLength: saved.message.length });
+    } catch (error) {
+      if (error instanceof MessageStoreUnavailableError) {
+        console.error("[contact] no message store configured — message NOT saved");
+        return errorResponse(
+          "Messages can't be received right now. Please use one of the contact links on this page instead.",
+          503,
+        );
+      }
+      throw error;
+    }
 
     return successResponse();
   } catch (error) {

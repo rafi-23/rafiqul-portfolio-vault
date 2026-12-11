@@ -47,7 +47,7 @@ const SUPABASE_ROW_ID = 1;
 /** Resolution base for the local upload path when checking it with `isSafeUrl` — see vaultSchema.ts's identical use. */
 const ASSET_BASE_URL = "https://example.com";
 
-function getSupabaseConfig(): { readonly url: string; readonly serviceRoleKey: string } | null {
+export function getSupabaseConfig(): { readonly url: string; readonly serviceRoleKey: string } | null {
   const url = process.env.SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceRoleKey) {
@@ -74,7 +74,7 @@ export function isPersistentStorageAvailable(): boolean {
 // than created fresh every call, which would reopen a connection per request.
 let cachedClient: { readonly key: string; readonly client: SupabaseClient } | null = null;
 
-async function getSupabaseClient(config: { readonly url: string; readonly serviceRoleKey: string }): Promise<SupabaseClient> {
+export async function getSupabaseClient(config: { readonly url: string; readonly serviceRoleKey: string }): Promise<SupabaseClient> {
   const key = `${config.url}:${config.serviceRoleKey}`;
   if (cachedClient?.key === key) {
     return cachedClient.client;

@@ -1,4 +1,19 @@
-# Persisting admin data and uploads on Vercel
+# Persisting admin data, uploads and contact messages on Vercel
+
+> **Quick start:** run `docs/supabase-schema.sql` in Supabase, create a
+> public `vault-assets` bucket, then set `SUPABASE_URL` and
+> `SUPABASE_SERVICE_ROLE_KEY` (template: `.env.example`).
+
+## Contact messages
+
+The contact form saves every message through `src/lib/messageStore.ts`,
+using the same backend rule:
+
+- Supabase configured → `contact_messages` table (see the SQL file).
+- Otherwise, locally → `data/contact-messages.json` (gitignored).
+- Vercel production **without** Supabase → the form returns `503` and
+  asks visitors to use the contact links, so a message is never silently
+  lost. The Admin Studio **Messages** tab shows which backend is active.
 
 All `/admin` persistence — profile overrides, vault items, custom
 sections, and uploaded files — goes through one adapter:

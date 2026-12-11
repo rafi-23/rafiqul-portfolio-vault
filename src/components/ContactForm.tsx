@@ -2,7 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
-import { CONTACT_MESSAGE_MAX_LENGTH, CONTACT_NAME_MAX_LENGTH, contactFormSchema } from "@/lib/contactSchema";
+import {
+  CONTACT_MESSAGE_MAX_LENGTH,
+  CONTACT_NAME_MAX_LENGTH,
+  CONTACT_TOPIC_LABEL,
+  CONTACT_TOPICS,
+  contactFormSchema,
+} from "@/lib/contactSchema";
 
 type Status = "idle" | "submitting" | "success" | "error";
 
@@ -20,6 +26,7 @@ export function ContactForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [topic, setTopic] = useState("");
   const [company, setCompany] = useState(""); // honeypot — left empty by real visitors
   const [status, setStatus] = useState<Status>("idle");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -30,7 +37,7 @@ export function ContactForm() {
     setFormError(null);
     setFieldErrors({});
 
-    const parsed = contactFormSchema.safeParse({ name, email, message, company });
+    const parsed = contactFormSchema.safeParse({ name, email, topic, message, company });
     if (!parsed.success) {
       setFieldErrors(z.flattenError(parsed.error).fieldErrors);
       setStatus("error");
@@ -51,6 +58,7 @@ export function ContactForm() {
         setName("");
         setEmail("");
         setMessage("");
+        setTopic("");
         setCompany("");
         return;
       }
@@ -73,17 +81,22 @@ export function ContactForm() {
       <div role="status" className="ed-panel p-6">
         <p className="ed-eyebrow text-accent">Received</p>
         <p className="mt-2 font-serif text-xl text-foreground">Thank you — your note has arrived.</p>
-        <p className="mt-1 text-sm text-muted">I&apos;ll get back to you soon.</p>
+        <p className="mt-1 text-sm text-muted">It&apos;s saved in my inbox — I&apos;ll get back to you soon.</p>
+        <button type="button" onClick={() => setStatus("idle")} className="ed-btn ed-btn-sm mt-4">
+          Send another message
+        </button>
       </div>
     );
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      <p className="text-sm text-muted">Only the message is required — add a name or email if you&apos;d like a reply.</p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
           id="contact-name"
-          label="Name"
+          label="Name (optional)"
+          placeholder="How should I address you?"
           value={name}
           onChange={setName}
           maxLength={CONTACT_NAME_MAX_LENGTH}
@@ -92,13 +105,28 @@ export function ContactForm() {
         />
         <Field
           id="contact-email"
-          label="Email"
+          label="Email (optional)"
+          placeholder="you@example.com — for a reply"
           type="email"
           value={email}
           onChange={setEmail}
           errors={fieldErrors.email}
           autoComplete="email"
         />
+      </div>
+
+      <div>
+        <label htmlFor="contact-topic" className="ed-label">
+          What&apos;s it about? (optional)
+        </label>
+        <select id="contact-topic" value={topic} onChange={(event) => setTopic(event.target.value)} className="ed-input">
+          <option value="">Choose a topic…</option>
+          {CONTACT_TOPICS.map((value) => (
+            <option key={value} value={value}>
+              {CONTACT_TOPIC_LABEL[value]}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div>
@@ -158,9 +186,10 @@ interface FieldProps {
   readonly maxLength?: number;
   readonly errors?: readonly string[];
   readonly autoComplete?: string;
+  readonly placeholder?: string;
 }
 
-function Field({ id, label, value, onChange, type = "text", maxLength, errors, autoComplete }: FieldProps) {
+function Field({ id, label, value, onChange, type = "text", maxLength, errors, autoComplete, placeholder }: FieldProps) {
   return (
     <div>
       <label htmlFor={id} className="ed-label">
@@ -173,6 +202,7 @@ function Field({ id, label, value, onChange, type = "text", maxLength, errors, a
         onChange={(event) => onChange(event.target.value)}
         maxLength={maxLength}
         autoComplete={autoComplete}
+        placeholder={placeholder}
         aria-invalid={errors && errors.length > 0 ? true : undefined}
         className="ed-input"
       />
