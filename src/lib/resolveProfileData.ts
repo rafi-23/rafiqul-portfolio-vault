@@ -58,6 +58,11 @@ export async function resolveProfileData(): Promise<ResolvedProfileData> {
     ...profileData,
     identity: mergeIdentity(profileData.identity, overrides.profileOverrides),
     tracks: overrides.profileOverrides.tracks ?? profileData.tracks,
+    hero: {
+      greeting: "Hello!",
+      ...overrides.profileOverrides.hero,
+      portraitUrl: overrides.profileOverrides.hero?.portraitUrl ?? profileData.identity.avatarUrl,
+    },
     entries: [...profileData.entries, ...overrides.vaultItems],
     customSections: overrides.customSections,
     sectionSettings,

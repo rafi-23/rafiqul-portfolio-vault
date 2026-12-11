@@ -1,60 +1,80 @@
 @import "tailwindcss";
 
 /*
- * Editorial palette: warm paper / charcoal neutrals plus a single measured
- * clay accent. The six core values mirror the design tokens recorded in
+ * Obsidian & amber palette: a warm-ivory canvas, obsidian ink, and a warm
+ * amber brand. The six core values mirror the design tokens recorded in
  * src/data/profileData.ts (designTokens.palette) — keep the two in sync.
- * `--rule`, `--muted`, `--surface-raised` and `--sheen` are derived
- * craft tokens (stronger hairline, secondary ink, hover surface, paper
- * highlight) and have no counterpart in designTokens.
+ *
+ * Contrast notes (WCAG, measured against the light background):
+ * - `--brand` (#FD853A) is a FILL colour only — on ivory it's 2.35:1, so
+ *   it never carries text. Text placed on it uses `--brand-foreground`
+ *   (obsidian, 7.3:1).
+ * - `--accent` (#B84E17, 4.87:1) is the text/link/focus-ring orange in
+ *   light mode. In dark mode the bright brand amber passes on obsidian
+ *   (7.8:1), so accent and brand converge there.
+ * - `--brand-display` (#E8691F, 3.1:1) is only for large display type
+ *   (the hero name highlight), where 3:1 is the requirement.
+ * `--obsidian` is the fixed dark band/nav colour in both themes.
  */
 :root {
-  --background: #faf7f2;
-  --foreground: #2a2623;
-  --surface: #f3eee6;
-  --border-color: #e2d9cb;
-  --accent: #a6552f;
-  --accent-foreground: #fff8f0;
+  --background: #fcfaf7;
+  --foreground: #171717;
+  --surface: #f5f1eb;
+  --border-color: #e8e1d7;
+  --accent: #b84e17;
+  --accent-foreground: #171717;
 
-  --rule: #cdbfab;
-  --muted: #6e655c;
-  --surface-raised: #f7f2ea;
-  --sheen: rgb(255 255 255 / 0.55);
-  --scrim: rgb(42 38 35 / 0.46);
+  --brand: #fd853a;
+  --brand-soft: #feb273;
+  --brand-foreground: #171717;
+  --brand-display: #e8691f;
+  --obsidian: #171717;
+
+  --rule: #d6ccbe;
+  --muted: #6b6560;
+  --surface-raised: #ffffff;
+  --sheen: rgb(255 255 255 / 0.7);
+  --scrim: rgb(23 23 23 / 0.55);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #1c1a18;
-    --foreground: #ece6dc;
-    --surface: #262320;
-    --border-color: #3a352f;
-    --accent: #d97d4a;
-    --accent-foreground: #1c1a18;
+    --background: #0f0f0f;
+    --foreground: #f5f2ee;
+    --surface: #1a1a1a;
+    --border-color: #2b2b2b;
+    --accent: #fd853a;
+    --accent-foreground: #171717;
 
-    --rule: #4d463e;
-    --muted: #a59b8e;
-    --surface-raised: #2b2825;
-    --sheen: rgb(255 255 255 / 0.035);
-    --scrim: rgb(8 7 6 / 0.66);
+    --brand-display: #fd853a;
+    --obsidian: #171717;
+
+    --rule: #3d3d3d;
+    --muted: #a3a3a3;
+    --surface-raised: #222222;
+    --sheen: rgb(255 255 255 / 0.04);
+    --scrim: rgb(0 0 0 / 0.7);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --background: #1c1a18;
-  --foreground: #ece6dc;
-  --surface: #262320;
-  --border-color: #3a352f;
-  --accent: #d97d4a;
-  --accent-foreground: #1c1a18;
+  --background: #0f0f0f;
+  --foreground: #f5f2ee;
+  --surface: #1a1a1a;
+  --border-color: #2b2b2b;
+  --accent: #fd853a;
+  --accent-foreground: #171717;
 
-  --rule: #4d463e;
-  --muted: #a59b8e;
-  --surface-raised: #2b2825;
-  --sheen: rgb(255 255 255 / 0.035);
-  --scrim: rgb(8 7 6 / 0.66);
+  --brand-display: #fd853a;
+  --obsidian: #171717;
+
+  --rule: #3d3d3d;
+  --muted: #a3a3a3;
+  --surface-raised: #222222;
+  --sheen: rgb(255 255 255 / 0.04);
+  --scrim: rgb(0 0 0 / 0.7);
   color-scheme: dark;
 }
 
@@ -68,44 +88,55 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --font-sans: var(--font-editorial-sans);
-  --font-serif: var(--font-editorial-serif);
-  --font-mono: var(--font-editorial-mono);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-display: var(--brand-display);
+  --color-obsidian: var(--obsidian);
+  --font-sans: var(--font-display-sans);
+  /* Titles that historically used the serif now share the display sans,
+     so every heading in the app picks up the bold showcase voice. */
+  --font-serif: var(--font-display-sans);
+  --font-mono: var(--font-display-mono);
 }
 
 html {
-  scroll-padding-top: 5rem;
+  scroll-padding-top: 6.5rem;
+  scroll-behavior: smooth;
 }
 
 body {
   background-color: var(--background);
-  /* Paper: a soft top-lit falloff plus a barely-there warm vignette.
-     Pure gradients — no image request, nothing for CSP to allow. */
-  background-image:
-    radial-gradient(120% 60% at 50% -10%, var(--sheen), transparent 70%),
-    radial-gradient(140% 100% at 50% 120%, rgb(120 90 60 / 0.045), transparent 60%);
-  background-attachment: fixed;
   color: var(--foreground);
   font-feature-settings: "kern", "liga", "calt";
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
+@layer base {
+  /* Former serif titles: give them display weight by default; an explicit
+     font-weight utility still wins (utilities layer sits above base). */
+  .font-serif {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+}
+
 ::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--brand) 35%, transparent);
   color: var(--foreground);
 }
 
 input[type="checkbox"],
 input[type="radio"] {
-  accent-color: var(--accent);
+  accent-color: var(--brand);
 }
 
-/* Consistent, visible keyboard focus using the single accent color. */
+/* Consistent, visible keyboard focus. */
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-  border-radius: 2px;
+  border-radius: 6px;
 }
 
 @layer components {
@@ -114,8 +145,8 @@ input[type="radio"] {
   .ed-shell {
     margin-inline: auto;
     width: 100%;
-    max-width: 72rem;
-    padding-inline: 1.5rem;
+    max-width: 76rem;
+    padding-inline: 1.25rem;
   }
   @media (min-width: 640px) {
     .ed-shell {
@@ -124,12 +155,11 @@ input[type="radio"] {
   }
 
   .ed-section {
-    border-top: 1px solid var(--border-color);
     padding-block: 4.5rem;
   }
   @media (min-width: 768px) {
     .ed-section {
-      padding-block: 6rem;
+      padding-block: 6.5rem;
     }
   }
 
@@ -149,26 +179,27 @@ input[type="radio"] {
   }
   @media (min-width: 768px) {
     .ed-section-head {
-      grid-template-columns: 11rem minmax(0, 1fr);
-      gap: 2rem;
       margin-bottom: 3.5rem;
     }
   }
 
   .ed-section-index {
     counter-increment: ed-section;
-    display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
-    padding-top: 0.55rem;
-    font-family: var(--font-editorial-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--muted);
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    gap: 0.6rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--foreground);
   }
   .ed-section-index::before {
-    content: "§ " counter(ed-section, decimal-leading-zero);
+    content: counter(ed-section, decimal-leading-zero);
+    font-family: var(--font-display-mono);
+    font-size: 0.6875rem;
     color: var(--accent);
     font-variant-numeric: tabular-nums;
   }
@@ -176,36 +207,35 @@ input[type="radio"] {
   /* ---------- Type ---------- */
 
   .ed-eyebrow {
-    font-family: var(--font-editorial-mono);
+    font-family: var(--font-display-mono);
     font-size: 0.6875rem;
     font-weight: 500;
     line-height: 1.4;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--muted);
   }
 
   .ed-display {
-    font-family: var(--font-editorial-serif);
-    font-weight: 400;
-    letter-spacing: -0.02em;
-    line-height: 1.02;
-    font-optical-sizing: auto;
+    font-family: var(--font-display-sans);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 0.98;
     text-wrap: balance;
   }
 
   .ed-title {
-    font-family: var(--font-editorial-serif);
-    font-size: clamp(1.875rem, 1.4rem + 1.6vw, 2.625rem);
-    font-weight: 400;
-    letter-spacing: -0.015em;
-    line-height: 1.1;
+    font-family: var(--font-display-sans);
+    font-size: clamp(2rem, 1.4rem + 2.2vw, 3.25rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
     text-wrap: balance;
     color: var(--foreground);
   }
 
   .ed-lede {
-    max-width: 38rem;
+    max-width: 40rem;
     font-size: 1.0625rem;
     line-height: 1.65;
     color: var(--muted);
@@ -219,7 +249,7 @@ input[type="radio"] {
   }
 
   .ed-meta {
-    font-family: var(--font-editorial-mono);
+    font-family: var(--font-display-mono);
     font-size: 0.75rem;
     letter-spacing: 0.02em;
     font-variant-numeric: tabular-nums;
@@ -227,7 +257,7 @@ input[type="radio"] {
   }
 
   .ed-num {
-    font-family: var(--font-editorial-mono);
+    font-family: var(--font-display-mono);
     font-size: 0.6875rem;
     letter-spacing: 0.06em;
     font-variant-numeric: tabular-nums;
@@ -252,46 +282,29 @@ input[type="radio"] {
   .ed-card {
     position: relative;
     border: 1px solid var(--border-color);
-    border-radius: 3px;
-    background-color: var(--surface);
-    box-shadow: inset 0 1px 0 var(--sheen);
+    border-radius: 1.5rem;
+    background-color: var(--surface-raised);
+    box-shadow: 0 1px 2px rgb(23 23 23 / 0.04);
     transition:
-      border-color 180ms ease-out,
-      background-color 180ms ease-out,
-      transform 180ms ease-out;
+      border-color 200ms ease-out,
+      box-shadow 200ms ease-out,
+      transform 200ms ease-out;
   }
 
-  /* Interactive cards: a hairline accent rule draws in on the left edge. */
   .ed-card-interactive {
     cursor: pointer;
   }
-  .ed-card-interactive::before {
-    content: "";
-    position: absolute;
-    inset-block: -1px;
-    left: -1px;
-    width: 2px;
-    background: var(--accent);
-    transform: scaleY(0);
-    transform-origin: top;
-    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
   .ed-card-interactive:hover,
   .ed-card-interactive:focus-visible {
-    border-color: var(--rule);
-    background-color: var(--surface-raised);
-    transform: translateY(-1px);
-  }
-  .ed-card-interactive:hover::before,
-  .ed-card-interactive:focus-visible::before {
-    transform: scaleY(1);
+    border-color: var(--brand);
+    box-shadow: 0 18px 40px -24px rgb(253 133 58 / 0.55);
+    transform: translateY(-3px);
   }
 
   .ed-panel {
     border: 1px solid var(--border-color);
-    border-radius: 3px;
-    background-color: var(--surface);
-    box-shadow: inset 0 1px 0 var(--sheen);
+    border-radius: 1.5rem;
+    background-color: var(--surface-raised);
   }
 
   .ed-rule {
@@ -310,14 +323,13 @@ input[type="radio"] {
     display: inline-flex;
     align-items: center;
     border: 1px solid var(--border-color);
-    border-radius: 2px;
-    padding: 0.125rem 0.4rem;
-    font-family: var(--font-editorial-mono);
-    font-size: 0.6875rem;
+    border-radius: 999px;
+    padding: 0.15rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 500;
     line-height: 1.35;
-    letter-spacing: 0.02em;
     color: var(--muted);
-    background-color: color-mix(in srgb, var(--background) 55%, transparent);
+    background-color: var(--surface);
   }
 
   /* ---------- Controls ---------- */
@@ -328,10 +340,10 @@ input[type="radio"] {
     justify-content: center;
     gap: 0.5rem;
     border: 1px solid var(--rule);
-    border-radius: 2px;
-    padding: 0.55rem 1rem;
+    border-radius: 999px;
+    padding: 0.6rem 1.15rem;
     font-size: 0.875rem;
-    font-weight: 500;
+    font-weight: 600;
     line-height: 1.2;
     color: var(--foreground);
     background-color: transparent;
@@ -349,9 +361,9 @@ input[type="radio"] {
   }
 
   .ed-btn-primary {
-    border-color: var(--accent);
-    background-color: var(--accent);
-    color: var(--accent-foreground);
+    border-color: var(--brand);
+    background-color: var(--brand);
+    color: var(--brand-foreground);
   }
   .ed-btn-primary:hover:not(:disabled) {
     border-color: var(--foreground);
@@ -360,7 +372,7 @@ input[type="radio"] {
   }
 
   .ed-btn-sm {
-    padding: 0.35rem 0.65rem;
+    padding: 0.4rem 0.8rem;
     font-size: 0.8125rem;
   }
 
@@ -372,7 +384,7 @@ input[type="radio"] {
 
   /* Text-style action (Edit / Delete / + Add entry). */
   .ed-action {
-    font-family: var(--font-editorial-mono);
+    font-family: var(--font-display-mono);
     font-size: 0.6875rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -389,11 +401,12 @@ input[type="radio"] {
     align-items: center;
     gap: 0.4rem;
     border: 1px solid var(--border-color);
-    border-radius: 2px;
-    padding: 0.4rem 0.75rem;
+    border-radius: 999px;
+    padding: 0.45rem 0.95rem;
     font-size: 0.8125rem;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--muted);
+    background-color: var(--surface-raised);
     transition:
       border-color 150ms ease-out,
       color 150ms ease-out,
@@ -404,29 +417,29 @@ input[type="radio"] {
     color: var(--foreground);
   }
   .ed-chip[aria-pressed="true"] {
+    border-color: var(--brand);
+    background-color: var(--brand);
+    color: var(--brand-foreground);
+  }
+  .ed-chip-mono {
+    font-family: var(--font-display-mono);
+    font-size: 0.6875rem;
+    font-weight: 400;
+    padding: 0.25rem 0.6rem;
+  }
+  .ed-chip-mono[aria-pressed="true"] {
     border-color: var(--foreground);
     background-color: var(--foreground);
     color: var(--background);
-  }
-  .ed-chip-mono {
-    font-family: var(--font-editorial-mono);
-    font-size: 0.6875rem;
-    font-weight: 400;
-    padding: 0.25rem 0.5rem;
-  }
-  .ed-chip-mono[aria-pressed="true"] {
-    border-color: var(--accent);
-    background-color: transparent;
-    color: var(--accent);
   }
 
   .ed-input {
     width: 100%;
     min-width: 0;
     border: 1px solid var(--border-color);
-    border-radius: 2px;
-    background-color: var(--background);
-    padding: 0.55rem 0.75rem;
+    border-radius: 0.875rem;
+    background-color: var(--surface-raised);
+    padding: 0.6rem 0.85rem;
     font-size: 0.875rem;
     line-height: 1.4;
     color: var(--foreground);
@@ -439,11 +452,11 @@ input[type="radio"] {
     border-color: var(--rule);
   }
   .ed-input:focus {
-    border-color: var(--accent);
+    border-color: var(--brand);
     outline: none;
   }
   .ed-input:focus-visible {
-    outline: 1px solid var(--accent);
+    outline: 2px solid color-mix(in srgb, var(--brand) 40%, transparent);
     outline-offset: 0;
   }
   .ed-input:disabled {
@@ -454,14 +467,14 @@ input[type="radio"] {
   }
 
   .ed-input-sm {
-    padding: 0.35rem 0.55rem;
+    padding: 0.4rem 0.65rem;
     font-size: 0.8125rem;
   }
 
   .ed-label {
     display: block;
     margin-bottom: 0.375rem;
-    font-family: var(--font-editorial-mono);
+    font-family: var(--font-display-mono);
     font-size: 0.6875rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -472,9 +485,9 @@ input[type="radio"] {
     display: inline-block;
     border: 1px solid var(--border-color);
     border-bottom-width: 2px;
-    border-radius: 3px;
+    border-radius: 4px;
     padding: 0 0.35rem;
-    font-family: var(--font-editorial-mono);
+    font-family: var(--font-display-mono);
     font-size: 0.625rem;
     line-height: 1.6;
     color: var(--muted);
@@ -484,11 +497,76 @@ input[type="radio"] {
     font-size: 0.8125rem;
     color: var(--accent);
   }
+
+  /* ---------- Showcase: obsidian band, glass, pills ---------- */
+
+  /* Fixed-dark surfaces (navbar, showcase band) stay obsidian in both
+     themes, so they carry their own light-on-dark ink. */
+  .sc-obsidian {
+    background-color: var(--obsidian);
+    color: #f5f2ee;
+  }
+
+  .sc-mesh {
+    background-image:
+      radial-gradient(60% 50% at 85% 0%, rgb(253 133 58 / 0.22), transparent 70%),
+      radial-gradient(45% 40% at 0% 100%, rgb(254 178 115 / 0.12), transparent 70%),
+      repeating-linear-gradient(
+        135deg,
+        rgb(255 255 255 / 0.025) 0 1px,
+        transparent 1px 22px
+      );
+  }
+
+  .sc-glass {
+    border: 1px solid rgb(255 255 255 / 0.1);
+    background-color: rgb(255 255 255 / 0.05);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .sc-glass-light {
+    border: 1px solid rgb(255 255 255 / 0.55);
+    background-color: rgb(255 255 255 / 0.28);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+
+  .sc-pill-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border: 1px solid var(--foreground);
+    border-radius: 999px;
+    padding: 0.4rem 1.1rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .sc-nav-link {
+    border-radius: 999px;
+    padding: 0.55rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: rgb(245 242 238 / 0.78);
+    transition: color 150ms ease-out, background-color 150ms ease-out;
+  }
+  .sc-nav-link:hover,
+  .sc-nav-link[aria-current="true"] {
+    color: #ffffff;
+    background-color: rgb(255 255 255 / 0.08);
+  }
+  .sc-nav-link:focus-visible {
+    outline-color: var(--brand);
+  }
 }
 
 /* Defense-in-depth: honor reduced-motion globally, in addition to the
    per-component checks in src/lib/motion.ts. */
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {

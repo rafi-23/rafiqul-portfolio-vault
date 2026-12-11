@@ -12,7 +12,7 @@ interface TrackSwitcherProps {
 
 export function TrackSwitcher({ tracks, value, onChange }: TrackSwitcherProps) {
   return (
-    <div role="tablist" aria-label="Filter by role track" className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[3px] border border-border bg-surface p-0.5">
+    <div role="tablist" aria-label="Filter by role track" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-surface-raised p-1 shadow-sm">
       {tracks.map((track) => {
         const active = track.id === value;
         return (
@@ -22,12 +22,12 @@ export function TrackSwitcher({ tracks, value, onChange }: TrackSwitcherProps) {
             role="tab"
             aria-selected={active}
             onClick={() => onChange(track.id)}
-            className="relative shrink-0 rounded-[2px] px-3 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors"
+            className="relative shrink-0 rounded-full px-4 py-2 text-[0.8125rem] font-semibold whitespace-nowrap transition-colors"
           >
             {active && (
               <motion.span
                 layoutId="track-switcher-pill"
-                className="absolute inset-0 rounded-[2px] bg-foreground"
+                className="absolute inset-0 rounded-full bg-foreground"
                 transition={trackTransition}
               />
             )}

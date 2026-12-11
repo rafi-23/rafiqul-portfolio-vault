@@ -43,7 +43,12 @@ function getServerSnapshot(): Theme {
  * `unsafe-inline` for scripts, so a nonce-free inline no-flash script
  * isn't an option — this is the accepted tradeoff (see globals.css).
  */
-export function ThemeToggle() {
+interface ThemeToggleProps {
+  /** `"dark"` renders light-on-obsidian, for the fixed-dark navbar. */
+  readonly variant?: "default" | "dark";
+}
+
+export function ThemeToggle({ variant = "default" }: ThemeToggleProps) {
   const theme = useSyncExternalStore(subscribe, readTheme, getServerSnapshot);
 
   useEffect(() => {
@@ -65,7 +70,11 @@ export function ThemeToggle() {
       type="button"
       onClick={toggleTheme}
       aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-      className="ed-btn ed-btn-icon shrink-0 border-border text-muted hover:text-foreground"
+      className={
+        variant === "dark"
+          ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+          : "ed-btn ed-btn-icon shrink-0 border-border text-muted hover:text-foreground"
+      }
     >
       {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
     </button>

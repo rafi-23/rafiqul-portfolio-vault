@@ -26,8 +26,7 @@ export function ContactSection() {
           lede="Open to conversations across events, media, product, and data work."
         />
 
-        <div className="grid gap-12 md:grid-cols-[11rem_minmax(0,1fr)] md:gap-8">
-          <div aria-hidden="true" className="hidden md:block" />
+        <div className="ed-panel p-6 sm:p-10">
           <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             {identity.contactLinks.length > 0 && (
               <div>

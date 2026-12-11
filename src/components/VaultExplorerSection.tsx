@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { EXPLORER_KINDS, type ExplorerKind } from "@/lib/vaultQuery";
 import type { TrackId } from "@/types/profile";
 import type { VaultEntry } from "@/types/vault";
@@ -12,6 +12,7 @@ import { VaultCard } from "./VaultCard";
 
 interface VaultExplorerSectionProps {
   readonly track: TrackId;
+  readonly onTrackChange: (next: TrackId) => void;
   readonly onSelectEntry: (entry: VaultEntry) => void;
 }
 
@@ -27,8 +28,11 @@ const TYPE_LABELS: Record<ExplorerKind | "all", string> = {
 
 const TYPE_OPTIONS = ["all", ...EXPLORER_KINDS] as const;
 
-export function VaultExplorerSection({ track, onSelectEntry }: VaultExplorerSectionProps) {
-  const { index } = useProfileData();
+/** Delay before a typed query is committed to the URL (instant search without a navigation per keystroke). */
+const SEARCH_DEBOUNCE_MS = 250;
+
+export function VaultExplorerSection({ track, onTrackChange, onSelectEntry }: VaultExplorerSectionProps) {
+  const { data, index } = useProfileData();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -53,6 +57,18 @@ export function VaultExplorerSection({ track, onSelectEntry }: VaultExplorerSect
     const queryString = params.toString();
     router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
   }
+
+  useEffect(() => {
+    const next = draftQuery.trim();
+    if (next === query) {
+      return;
+    }
+    const timer = window.setTimeout(() => updateParam("q", next || undefined), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+    // `updateParam` is recreated every render; the debounce only needs to
+    // re-arm when the typed text or the committed query changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftQuery, query]);
 
   const results = useMemo(
     () => index.queryVaultEntries({ track, type, tag, year, query }),
@@ -84,12 +100,12 @@ export function VaultExplorerSection({ track, onSelectEntry }: VaultExplorerSect
           lede="Projects, documents, recordings and events, each kept with its source so every claim can be opened and checked."
         />
 
-        <div className="border-y border-border py-5">
+        <div className="ed-panel p-5 sm:p-6">
           <form
             role="search"
             onSubmit={(event) => {
               event.preventDefault();
-              updateParam("q", draftQuery || undefined);
+              updateParam("q", draftQuery.trim() || undefined);
             }}
             className="flex flex-col gap-2 sm:flex-row"
           >
@@ -113,6 +129,23 @@ export function VaultExplorerSection({ track, onSelectEntry }: VaultExplorerSect
           </form>
 
           <div className="mt-5 grid gap-4 md:grid-cols-[6rem_minmax(0,1fr)] md:items-baseline">
+            <p className="ed-eyebrow" id="vault-track-label">
+              Track
+            </p>
+            <div role="group" aria-labelledby="vault-track-label" className="flex flex-wrap gap-1.5">
+              {data.tracks.map((candidate) => (
+                <button
+                  key={candidate.id}
+                  type="button"
+                  aria-pressed={track === candidate.id}
+                  onClick={() => onTrackChange(candidate.id)}
+                  className="ed-chip"
+                >
+                  {candidate.label}
+                </button>
+              ))}
+            </div>
+
             <p className="ed-eyebrow" id="vault-type-label">
               Type
             </p>
@@ -203,7 +236,7 @@ export function VaultExplorerSection({ track, onSelectEntry }: VaultExplorerSect
             ))}
           </ul>
         ) : (
-          <div className="mt-4 border border-dashed border-rule px-6 py-14 text-center">
+          <div className="mt-4 rounded-[1.5rem] border border-dashed border-rule px-6 py-14 text-center">
             <p className="font-serif text-xl text-foreground">Nothing filed under these criteria.</p>
             <p className="mt-2 text-sm text-muted">Try a broader search, or clear the filters to see the full archive.</p>
           </div>

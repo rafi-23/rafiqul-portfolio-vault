@@ -2,7 +2,54 @@
 
 import { useEffect, useState } from "react";
 import type { ContactLink, RoleTrack } from "@/types/profile";
-import type { CoreSectionId, ProfileOverrides, SectionSetting } from "@/types/adminStore";
+import type { CoreSectionId, HeroSettings, ProfileOverrides, SectionSetting } from "@/types/adminStore";
+import { AdminFileUploadField } from "./AdminFileUploadField";
+
+/** Form-state mirror of `HeroSettings`: every field a string, blank = unset. */
+type HeroForm = Record<keyof HeroSettings, string>;
+
+const EMPTY_HERO_FORM: HeroForm = {
+  greeting: "",
+  role: "",
+  portraitUrl: "",
+  quote: "",
+  rating: "",
+  ratingLabel: "",
+  statValue: "",
+  statLabel: "",
+};
+
+function heroToForm(hero: HeroSettings | undefined): HeroForm {
+  if (!hero) {
+    return EMPTY_HERO_FORM;
+  }
+  return {
+    greeting: hero.greeting ?? "",
+    role: hero.role ?? "",
+    portraitUrl: hero.portraitUrl ?? "",
+    quote: hero.quote ?? "",
+    rating: hero.rating === undefined ? "" : String(hero.rating),
+    ratingLabel: hero.ratingLabel ?? "",
+    statValue: hero.statValue ?? "",
+    statLabel: hero.statLabel ?? "",
+  };
+}
+
+/** Blank fields are dropped so the server-side schema (min length 1) never sees `""`; the hero is saved as a full replace, so dropping a field clears it. */
+function formToHero(form: HeroForm): HeroSettings {
+  const text = (value: string): string | undefined => (value.trim() === "" ? undefined : value.trim());
+  const ratingText = form.rating.trim();
+  return {
+    greeting: text(form.greeting),
+    role: text(form.role),
+    portraitUrl: text(form.portraitUrl),
+    quote: text(form.quote),
+    rating: ratingText === "" ? undefined : Number(ratingText),
+    ratingLabel: text(form.ratingLabel),
+    statValue: text(form.statValue),
+    statLabel: text(form.statLabel),
+  };
+}
 
 const CORE_SECTION_LABELS: Record<CoreSectionId, string> = {
   hero: "Hero",
@@ -23,6 +70,7 @@ export function AdminProfileTab() {
   const [location, setLocation] = useState("");
   const [contactLinks, setContactLinks] = useState<ContactLink[]>([]);
   const [tracks, setTracks] = useState<RoleTrack[]>([]);
+  const [hero, setHero] = useState<HeroForm>(EMPTY_HERO_FORM);
   const [allSettings, setAllSettings] = useState<SectionSetting[]>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -47,6 +95,7 @@ export function AdminProfileTab() {
         setLocation(profileBody.profileOverrides.location ?? "");
         setContactLinks([...(profileBody.profileOverrides.contactLinks ?? [])]);
         setTracks([...(profileBody.profileOverrides.tracks ?? profileBody.baseTracks ?? [])]);
+        setHero(heroToForm(profileBody.profileOverrides.hero));
       }
       if (sectionsBody.ok && sectionsBody.sectionSettings) {
         setAllSettings(sectionsBody.sectionSettings);
@@ -94,14 +143,34 @@ export function AdminProfileTab() {
     setTracks(tracks.map((track) => (track.id === id ? { ...track, ...patch } : track)));
   }
 
+  function updateHero(field: keyof HeroForm, value: string): void {
+    setHero((current) => ({ ...current, [field]: value }));
+  }
+
   async function handleSave(): Promise<void> {
     setStatus("saving");
     setError(null);
+    const rating = hero.rating.trim();
+    if (rating !== "" && (!Number.isFinite(Number(rating)) || Number(rating) < 0 || Number(rating) > 5)) {
+      setError("Hero rating must be a number from 0 to 5.");
+      setStatus("error");
+      return;
+    }
+    // Blank text overrides are omitted (JSON drops `undefined`) rather than
+    // sent as "", which the schema rejects — blank means "use the default".
+    const optional = (value: string): string | undefined => (value.trim() === "" ? undefined : value);
     try {
       const profileResponse = await fetch("/api/admin/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ headline, summary, location, contactLinks, tracks }),
+        body: JSON.stringify({
+          headline: optional(headline),
+          summary: optional(summary),
+          location: optional(location),
+          contactLinks,
+          tracks,
+          hero: formToHero(hero),
+        }),
       });
       const profileBody = (await profileResponse.json()) as { ok: boolean; error?: string };
       if (!profileResponse.ok || !profileBody.ok) {
@@ -148,6 +217,55 @@ export function AdminProfileTab() {
           />
         </div>
         <LabeledField label="Location (leave blank to use the default)" value={location} onChange={setLocation} />
+      </div>
+
+      <div className="ed-panel space-y-4 p-5 sm:p-6">
+        <div>
+          <h3 className="font-serif text-xl text-foreground">Hero showcase</h3>
+          <p className="mt-1 text-sm text-muted">
+            The greeting pill, highlighted role, portrait, and the two callouts beside it. Leave a field blank to hide it
+            (or, for the role, to fall back to the headline). Only enter ratings and figures you can stand behind.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <LabeledField label="Greeting pill (e.g. Hello!)" value={hero.greeting} onChange={(value) => updateHero("greeting", value)} />
+          <LabeledField label="Highlighted role line" value={hero.role} onChange={(value) => updateHero("role", value)} />
+        </div>
+        <AdminFileUploadField
+          label="Portrait photo (upload, /uploads/… path, or https URL)"
+          value={hero.portraitUrl}
+          onChange={(value) => updateHero("portraitUrl", value)}
+          accept="image/png,image/jpeg,image/webp"
+          placeholder="/uploads/portrait.jpg"
+        />
+        <div>
+          <label className="block text-sm">
+            <span className="ed-label">Left callout quote (blank = show the summary)</span>
+            <textarea
+              value={hero.quote}
+              onChange={(event) => updateHero("quote", event.target.value)}
+              rows={3}
+              className="ed-input mt-1"
+            />
+          </label>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm">
+            <span className="ed-label">Star rating (0–5, blank = hidden)</span>
+            <input
+              type="number"
+              min={0}
+              max={5}
+              step={0.5}
+              value={hero.rating}
+              onChange={(event) => updateHero("rating", event.target.value)}
+              className="ed-input mt-1"
+            />
+          </label>
+          <LabeledField label="Rating caption" value={hero.ratingLabel} onChange={(value) => updateHero("ratingLabel", value)} />
+          <LabeledField label="Milestone figure (e.g. 8+)" value={hero.statValue} onChange={(value) => updateHero("statValue", value)} />
+          <LabeledField label="Milestone caption (e.g. Years experience)" value={hero.statLabel} onChange={(value) => updateHero("statLabel", value)} />
+        </div>
       </div>
 
       <div className="space-y-3">

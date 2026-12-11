@@ -75,7 +75,7 @@ export interface CVProfile {
 
 export interface TypographyToken {
   readonly role: "sans" | "serif" | "mono";
-  /** CSS custom property name this font is bound to, e.g. `"--font-editorial-sans"`. */
+  /** CSS custom property name this font is bound to, e.g. `"--font-display-sans"`. */
   readonly cssVariable: string;
   readonly fontFamily: string;
   readonly recommendation: string;

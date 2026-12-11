@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { MotionConfig } from "framer-motion";
 import { Suspense, useState, type ReactNode } from "react";
 import type { CoreSectionId, ResolvedProfileData } from "@/types/adminStore";
 import type { TrackId } from "@/types/profile";
@@ -14,9 +15,20 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { EvidenceViewerModal } from "./EvidenceViewerModal";
 import { Hero } from "./Hero";
 import { ProfileDataProvider, useProfileData } from "./ProfileDataContext";
-import { ThemeToggle } from "./ThemeToggle";
-import { TrackSwitcher } from "./TrackSwitcher";
+import { SafeLink } from "./SafeLink";
+import { ShowcaseBand } from "./ShowcaseBand";
+import { SiteNav, type SiteNavItem } from "./SiteNav";
 import { VaultExplorerSection } from "./VaultExplorerSection";
+
+/** In-page anchor each core section is wrapped in (nav + CTA targets). */
+const CORE_ANCHORS: Record<CoreSectionId, string> = {
+  hero: "top",
+  cvs: "resume",
+  career: "experience",
+  "education-awards": "education",
+  "vault-explorer": "vault",
+  contact: "contact",
+};
 
 function VaultAppInner() {
   const { data } = useProfileData();
@@ -40,57 +52,73 @@ function VaultAppInner() {
     router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
   }
 
+  const orderedSections = [...data.sectionSettings].filter((setting) => setting.visible).sort((a, b) => a.order - b.order);
+  const visibleCore = new Set<CoreSectionId>(
+    orderedSections.flatMap((setting) => (setting.kind === "core" ? [setting.id] : [])),
+  );
+  const anchorIf = (id: CoreSectionId): string | undefined => (visibleCore.has(id) ? CORE_ANCHORS[id] : undefined);
+
+  const vaultAnchor = anchorIf("vault-explorer");
+  const contactAnchor = anchorIf("contact");
+  // CVSection renders nothing without CV profiles, so "Resume" falls back
+  // to the experience timeline rather than linking to an empty anchor.
+  const resumeAnchor = data.cvProfiles.length > 0 ? (anchorIf("cvs") ?? anchorIf("career")) : anchorIf("career");
+
+  const navItems: SiteNavItem[] = [
+    ...(visibleCore.has("hero")
+      ? [
+          { anchor: "about", label: "About" },
+          { anchor: "tracks", label: "Tracks" },
+        ]
+      : []),
+    ...(vaultAnchor ? [{ anchor: vaultAnchor, label: "Vault" }] : []),
+    ...(resumeAnchor ? [{ anchor: resumeAnchor, label: "Resume" }] : []),
+    ...(contactAnchor ? [{ anchor: contactAnchor, label: "Contact" }] : []),
+  ];
+
   const coreRenderers: Record<CoreSectionId, () => ReactNode> = {
-    hero: () => <Hero track={track} onSelectEntry={setSelectedEntry} />,
+    hero: () => (
+      <>
+        <Hero track={track} onTrackChange={setTrack} vaultAnchor={vaultAnchor} contactAnchor={contactAnchor} />
+        <ShowcaseBand track={track} onTrackChange={setTrack} onSelectEntry={setSelectedEntry} vaultAnchor={vaultAnchor} />
+      </>
+    ),
     cvs: () => <CVSection onSelectEntry={setSelectedEntry} />,
     career: () => <CareerSection track={track} />,
     "education-awards": () => <EducationAwardsSection track={track} />,
-    "vault-explorer": () => <VaultExplorerSection track={track} onSelectEntry={setSelectedEntry} />,
+    "vault-explorer": () => <VaultExplorerSection track={track} onTrackChange={setTrack} onSelectEntry={setSelectedEntry} />,
     contact: () => <ContactSection />,
   };
-
-  const orderedSections = [...data.sectionSettings].filter((setting) => setting.visible).sort((a, b) => a.order - b.order);
 
   return (
     <>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:bg-background focus:px-3 focus:py-2 focus:text-sm"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-background focus:px-4 focus:py-2 focus:text-sm"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/75">
-        <div className="ed-shell flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3">
-          <a href="#main-content" className="group flex items-baseline gap-3" aria-label={`${data.identity.name} — back to top`}>
-            <span className="font-serif text-lg leading-none tracking-tight text-foreground">{data.identity.name}</span>
-            <span className="ed-eyebrow hidden transition-colors group-hover:text-accent md:inline">Portfolio &amp; Archive</span>
-          </a>
-          <div className="flex items-center gap-3">
-            <ErrorBoundary label="Track switcher">
-              <TrackSwitcher tracks={data.tracks} value={track} onChange={setTrack} />
-            </ErrorBoundary>
-            <ErrorBoundary label="Theme toggle">
-              <ThemeToggle />
-            </ErrorBoundary>
-          </div>
-        </div>
-      </header>
+      <ErrorBoundary label="Navigation">
+        <SiteNav name={data.identity.name} items={navItems} />
+      </ErrorBoundary>
       {/*
-        Bottom padding keeps whichever section ends up last (section order
-        is admin-configurable, so it isn't always "contact") from sitting
-        flush against the viewport edge — the fixed dev-mode diagnostics
-        badge (see devIndicators in next.config.ts) floats over page
-        content at a fixed screen corner regardless of scroll position,
-        and would otherwise overlap the final section's form fields/buttons.
+        Bottom padding on the footer keeps whichever section ends up last
+        (section order is admin-configurable) clear of the fixed dev-mode
+        diagnostics badge (see devIndicators in next.config.ts).
         `ed-counter-root` resets the CSS counter that numbers each section
-        head (§ 01, § 02…) in rendered order.
+        head (01, 02…) in rendered order. When the hero is hidden, top
+        padding keeps the first section clear of the floating navbar.
       */}
-      <main id="main-content" tabIndex={-1} className="ed-counter-root flex-1 focus:outline-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`ed-counter-root flex-1 focus:outline-none ${visibleCore.has("hero") ? "" : "pt-24"}`}
+      >
         {orderedSections.map((setting) => {
           if (setting.kind === "core") {
             return (
               <ErrorBoundary key={`core-${setting.id}`} label={setting.id}>
-                {coreRenderers[setting.id]()}
+                <div id={CORE_ANCHORS[setting.id]}>{coreRenderers[setting.id]()}</div>
               </ErrorBoundary>
             );
           }
@@ -102,10 +130,37 @@ function VaultAppInner() {
           ) : null;
         })}
       </main>
-      <footer className="border-t border-border pb-24">
-        <div className="ed-shell flex flex-wrap items-baseline justify-between gap-4 py-10">
-          <p className="font-serif text-base text-foreground">{data.identity.name}</p>
-          <p className="ed-eyebrow">Portfolio · Document vault · Kept by hand</p>
+      <footer className="sc-obsidian relative mt-8 overflow-hidden rounded-t-[36px] pb-24">
+        <div aria-hidden="true" className="sc-mesh pointer-events-none absolute inset-0" />
+        <div className="ed-shell relative flex flex-wrap items-end justify-between gap-8 pt-14">
+          <div>
+            <p className="text-[clamp(1.75rem,1.3rem+1.8vw,2.75rem)] font-bold leading-tight tracking-tight text-white">
+              {data.identity.name}
+              <span className="text-brand">.</span>
+            </p>
+            <p className="mt-2 max-w-md text-sm text-white/60">{data.identity.headline}</p>
+          </div>
+          {data.identity.contactLinks.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {data.identity.contactLinks.map((link) => (
+                <li key={link.id}>
+                  <SafeLink
+                    href={link.url}
+                    allowedProtocols={["https:", "mailto:", "tel:"]}
+                    className="sc-glass inline-flex rounded-full px-4 py-2 text-sm font-semibold text-white transition-colors hover:border-brand hover:text-brand"
+                  >
+                    {link.label}
+                  </SafeLink>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="ed-shell relative mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-white/50">
+          <p>
+            © {new Date().getFullYear()} {data.identity.name}
+          </p>
+          <p>Portfolio · Document vault</p>
         </div>
       </footer>
       <ErrorBoundary label="Evidence viewer">
@@ -136,9 +191,11 @@ export function VaultApp({ initialData }: VaultAppProps) {
   return (
     <ErrorBoundary label="Portfolio app">
       <ProfileDataProvider data={initialData}>
-        <Suspense fallback={<AppLoadingFallback />}>
-          <VaultAppInner />
-        </Suspense>
+        <MotionConfig reducedMotion="user">
+          <Suspense fallback={<AppLoadingFallback />}>
+            <VaultAppInner />
+          </Suspense>
+        </MotionConfig>
       </ProfileDataProvider>
     </ErrorBoundary>
   );

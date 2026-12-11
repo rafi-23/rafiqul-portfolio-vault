@@ -97,21 +97,21 @@ const rawProfileData: ProfileData = {
     typography: [
       {
         role: "sans",
-        cssVariable: "--font-editorial-sans",
-        fontFamily: "Source Sans 3",
+        cssVariable: "--font-display-sans",
+        fontFamily: "Urbanist",
         recommendation:
-          "An editorial, humanist sans for body copy and UI — warmer and less geometric than typical AI-generated-site defaults; pairs well with long-form career narrative text.",
+          "A geometric, high-contrast-friendly sans for display headlines, body copy, and UI — bold weights carry the showcase hero; regular weights stay readable for long-form text.",
       },
       {
         role: "serif",
-        cssVariable: "--font-editorial-serif",
-        fontFamily: "Newsreader",
+        cssVariable: "--font-display-sans",
+        fontFamily: "Urbanist",
         recommendation:
-          "A text-optical serif for display headlines, section titles, and pull quotes — gives the archive a monograph/publication voice while body copy stays in the humanist sans.",
+          "Section and card titles (historically a serif) now share the display sans at semibold/bold weight, so every heading speaks with the same confident voice.",
       },
       {
         role: "mono",
-        cssVariable: "--font-editorial-mono",
+        cssVariable: "--font-display-mono",
         fontFamily: "IBM Plex Mono",
         recommendation:
           "A humanist-leaning monospace for metadata, dates, tags, and code-adjacent labels — technical without feeling like a terminal theme.",
@@ -120,39 +120,39 @@ const rawProfileData: ProfileData = {
     palette: [
       {
         name: "background",
-        light: "#FAF7F2",
-        dark: "#1C1A18",
-        usage: "Page background — warm paper in light mode, warm charcoal in dark mode.",
+        light: "#FCFAF7",
+        dark: "#0F0F0F",
+        usage: "Page background — warm ivory canvas in light mode, near-black in dark mode.",
       },
       {
         name: "foreground",
-        light: "#2A2623",
-        dark: "#ECE6DC",
-        usage: "Primary text.",
+        light: "#171717",
+        dark: "#F5F2EE",
+        usage: "Primary text — obsidian ink on ivory, warm white on dark.",
       },
       {
         name: "surface",
-        light: "#F3EEE6",
-        dark: "#262320",
+        light: "#F5F1EB",
+        dark: "#1A1A1A",
         usage: "Cards, panels, and the modal surface.",
       },
       {
         name: "border",
-        light: "#E2D9CB",
-        dark: "#3A352F",
+        light: "#E8E1D7",
+        dark: "#2B2B2B",
         usage: "Hairline borders and dividers.",
       },
       {
         name: "accent",
-        light: "#A6552F",
-        dark: "#D97D4A",
-        usage: "The single measured accent — active states, links, focus rings. Used sparingly, never as a glow or gradient.",
+        light: "#B84E17",
+        dark: "#FD853A",
+        usage: "Text-safe orange for links, active states, and focus rings. The bright brand amber (#FD853A / #FEB273) is used as a fill — buttons, the hero half-circle — never as small text on ivory.",
       },
       {
         name: "accent-foreground",
-        light: "#FFF8F0",
-        dark: "#1C1A18",
-        usage: "Text/icons placed directly on the accent color.",
+        light: "#171717",
+        dark: "#171717",
+        usage: "Text/icons placed directly on the amber brand fill (obsidian on amber, 7.3:1).",
       },
     ],
     motion: [

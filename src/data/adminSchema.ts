@@ -14,6 +14,7 @@ import type {
   CoreSectionId,
   CustomSection,
   CustomSectionEntry,
+  HeroSettings,
   ProfileOverrides,
   SectionLayout,
   SectionSetting,
@@ -56,12 +57,24 @@ export const sectionSettingSchema: z.ZodType<SectionSetting> = z.discriminatedUn
   z.object({ kind: z.literal("custom"), id: z.string().min(1), visible: z.boolean(), order: z.number().int() }),
 ]);
 
+export const heroSettingsSchema: z.ZodType<HeroSettings> = z.object({
+  greeting: z.string().trim().min(1).max(40).optional(),
+  role: z.string().trim().min(1).max(120).optional(),
+  portraitUrl: safeUrlSchema().optional(),
+  quote: z.string().trim().min(1).max(280).optional(),
+  rating: z.number().min(0).max(5).optional(),
+  ratingLabel: z.string().trim().min(1).max(80).optional(),
+  statValue: z.string().trim().min(1).max(24).optional(),
+  statLabel: z.string().trim().min(1).max(80).optional(),
+});
+
 export const profileOverridesSchema: z.ZodType<ProfileOverrides> = z.object({
   headline: z.string().min(1).max(200).optional(),
   summary: z.string().min(1).max(2000).optional(),
   location: z.string().min(1).max(100).optional(),
   contactLinks: z.array(contactLinkSchema).optional(),
   tracks: z.array(roleTrackSchema).min(1).optional(),
+  hero: heroSettingsSchema.optional(),
 });
 
 export const adminOverridesSchema: z.ZodType<AdminOverrides> = z.object({
