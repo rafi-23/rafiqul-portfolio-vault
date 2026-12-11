@@ -1,0 +1,16 @@
+# Keep CLI deploys (`vercel --prod`) to the same file set Git tracks.
+# Secrets live in Vercel's environment settings, never in an uploaded file.
+.env*
+.vercel
+/node_modules
+/.next/
+/out/
+/build
+/coverage
+*.pem
+*.tsbuildinfo
+npm-debug.log*
+/data/vault-store.json
+/data/admin-overrides.json
+/public/uploads/*
+!/public/uploads/.gitkeep

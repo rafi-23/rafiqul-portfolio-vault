@@ -6,10 +6,12 @@ import { Suspense, useState, type ReactNode } from "react";
 import type { CoreSectionId, ResolvedProfileData } from "@/types/adminStore";
 import type { TrackId } from "@/types/profile";
 import type { VaultEntry } from "@/types/vault";
+import { BackgroundCurtain, useCurtainIntensity } from "./BackgroundCurtain";
 import { CareerSection } from "./CareerSection";
 import { ContactSection } from "./ContactSection";
 import { CustomSectionRenderer } from "./CustomSectionRenderer";
 import { CVSection } from "./CVSection";
+import { DualCharacterMotionStage } from "./DualCharacterMotionStage";
 import { EducationAwardsSection } from "./EducationAwardsSection";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { EvidenceViewerModal } from "./EvidenceViewerModal";
@@ -40,6 +42,7 @@ function VaultAppInner() {
     trackParam === "tech-product-data" || trackParam === "events-media-leadership" ? trackParam : "all";
 
   const [selectedEntry, setSelectedEntry] = useState<VaultEntry | null>(null);
+  const [curtainIntensity] = useCurtainIntensity();
 
   function setTrack(next: TrackId) {
     const params = new URLSearchParams(searchParams.toString());
@@ -80,6 +83,9 @@ function VaultAppInner() {
     hero: () => (
       <>
         <Hero track={track} onTrackChange={setTrack} vaultAnchor={vaultAnchor} contactAnchor={contactAnchor} />
+        <ErrorBoundary label="Motion stage">
+          <DualCharacterMotionStage track={track} onTrackChange={setTrack} />
+        </ErrorBoundary>
         <ShowcaseBand track={track} onTrackChange={setTrack} onSelectEntry={setSelectedEntry} vaultAnchor={vaultAnchor} />
       </>
     ),
@@ -91,9 +97,11 @@ function VaultAppInner() {
   };
 
   return (
-    // `data-track` drives the track atmosphere colours (see globals.css);
-    // `display: contents` keeps this wrapper out of layout entirely.
-    <div data-track={track} className="trk-root contents">
+    // `data-track` drives the track atmosphere colours and `data-curtain`
+    // the background curtain's intensity (see globals.css); `display:
+    // contents` keeps this wrapper out of layout entirely.
+    <div data-track={track} data-curtain={curtainIntensity} className="trk-root contents">
+      <BackgroundCurtain />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-background focus:px-4 focus:py-2 focus:text-sm"

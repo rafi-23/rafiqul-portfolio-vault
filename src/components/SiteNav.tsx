@@ -3,6 +3,7 @@
 import { LayoutDashboard, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { CurtainToggle } from "./BackgroundCurtain";
 import { ThemeToggle } from "./ThemeToggle";
 
 export interface SiteNavItem {
@@ -95,6 +96,7 @@ export function SiteNav({ name, items }: SiteNavProps) {
             ))}
           </ul>
           <span aria-hidden="true" className="mx-1.5 h-6 w-px bg-white/15" />
+          <CurtainToggle variant="dark" />
           <ThemeToggle variant="dark" />
           <Link
             href="/admin"
@@ -111,6 +113,7 @@ export function SiteNav({ name, items }: SiteNavProps) {
           {brand}
           <p className="truncate text-sm font-semibold text-white/90">{name}</p>
           <div className="flex items-center gap-1">
+            <CurtainToggle variant="dark" />
             <ThemeToggle variant="dark" />
             <button
               ref={toggleRef}
