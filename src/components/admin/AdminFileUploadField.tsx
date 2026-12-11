@@ -59,20 +59,20 @@ export function AdminFileUploadField({ label, value, onChange, accept, placehold
   return (
     <div>
       <label className="block text-sm">
-        <span className="font-medium text-foreground">{label}</span>
+        <span className="ed-label">{label}</span>
         <div className="mt-1 flex gap-2">
           <input
             type="text"
             value={value}
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder}
-            className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+            className="ed-input flex-1"
           />
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="shrink-0 rounded-md border border-border px-3 py-2 text-sm text-foreground hover:border-accent disabled:opacity-60"
+            className="ed-btn shrink-0"
           >
             {uploading ? "Uploading…" : "Upload file"}
           </button>
@@ -80,7 +80,7 @@ export function AdminFileUploadField({ label, value, onChange, accept, placehold
       </label>
       <input ref={fileInputRef} type="file" accept={accept} onChange={handleFileChange} className="hidden" />
       {error && (
-        <p role="alert" className="mt-1 text-xs text-accent">
+        <p role="alert" className="ed-error mt-1.5 text-xs">
           {error}
         </p>
       )}

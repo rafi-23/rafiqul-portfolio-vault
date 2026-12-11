@@ -1,8 +1,10 @@
 "use client";
 
+import { ArrowUpRight } from "lucide-react";
 import { ContactForm } from "./ContactForm";
 import { useProfileData } from "./ProfileDataContext";
 import { SafeLink } from "./SafeLink";
+import { SectionHeader } from "./SectionHeader";
 
 /**
  * Direct-action buttons are driven entirely by `identity.contactLinks` —
@@ -15,29 +17,48 @@ export function ContactSection() {
   const { identity } = data;
 
   return (
-    <section aria-labelledby="contact-heading">
-      <div className="mx-auto max-w-5xl px-6 py-16">
-        <h2 id="contact-heading" className="text-2xl font-semibold text-foreground">
-          Contact & Collaboration
-        </h2>
-        <p className="mt-3 max-w-xl text-foreground/70">
-          Open to conversations across events, media, product, and data work.
-        </p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          {identity.contactLinks.map((link) => (
-            <SafeLink
-              key={link.id}
-              href={link.url}
-              allowedProtocols={["https:", "mailto:", "tel:"]}
-              className="inline-flex items-center rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground"
-            >
-              {link.label}
-            </SafeLink>
-          ))}
-        </div>
+    <section aria-labelledby="contact-heading" className="ed-section">
+      <div className="ed-shell">
+        <SectionHeader
+          id="contact-heading"
+          eyebrow="Correspondence"
+          title="Contact & Collaboration"
+          lede="Open to conversations across events, media, product, and data work."
+        />
 
-        <div className="mt-8 max-w-lg">
-          <ContactForm />
+        <div className="grid gap-12 md:grid-cols-[11rem_minmax(0,1fr)] md:gap-8">
+          <div aria-hidden="true" className="hidden md:block" />
+          <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+            {identity.contactLinks.length > 0 && (
+              <div>
+                <p className="ed-eyebrow">Direct</p>
+                <ul className="ed-ledger mt-4 border-y border-border">
+                  {identity.contactLinks.map((link) => (
+                    <li key={link.id}>
+                      <SafeLink
+                        href={link.url}
+                        allowedProtocols={["https:", "mailto:", "tel:"]}
+                        className="group flex items-center justify-between gap-4 py-4 font-serif text-lg text-foreground transition-colors hover:text-accent"
+                      >
+                        {link.label}
+                        <ArrowUpRight
+                          aria-hidden="true"
+                          className="h-4 w-4 text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent"
+                        />
+                      </SafeLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className={identity.contactLinks.length > 0 ? "" : "lg:col-span-2 max-w-2xl"}>
+              <p className="ed-eyebrow">Write a note</p>
+              <div className="mt-4">
+                <ContactForm />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

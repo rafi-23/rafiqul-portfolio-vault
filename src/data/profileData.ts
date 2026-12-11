@@ -103,6 +103,13 @@ const rawProfileData: ProfileData = {
           "An editorial, humanist sans for body copy and UI — warmer and less geometric than typical AI-generated-site defaults; pairs well with long-form career narrative text.",
       },
       {
+        role: "serif",
+        cssVariable: "--font-editorial-serif",
+        fontFamily: "Newsreader",
+        recommendation:
+          "A text-optical serif for display headlines, section titles, and pull quotes — gives the archive a monograph/publication voice while body copy stays in the humanist sans.",
+      },
+      {
         role: "mono",
         cssVariable: "--font-editorial-mono",
         fontFamily: "IBM Plex Mono",

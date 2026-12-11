@@ -70,14 +70,16 @@ export function ContactForm() {
 
   if (status === "success") {
     return (
-      <div role="status" className="rounded-lg border border-border bg-surface p-5 text-sm text-foreground/80">
-        Thanks — your message has been received. I&apos;ll get back to you soon.
+      <div role="status" className="ed-panel p-6">
+        <p className="ed-eyebrow text-accent">Received</p>
+        <p className="mt-2 font-serif text-xl text-foreground">Thank you — your note has arrived.</p>
+        <p className="mt-1 text-sm text-muted">I&apos;ll get back to you soon.</p>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
           id="contact-name"
@@ -100,7 +102,7 @@ export function ContactForm() {
       </div>
 
       <div>
-        <label htmlFor="contact-message" className="block text-sm font-medium text-foreground">
+        <label htmlFor="contact-message" className="ed-label">
           Message
         </label>
         <textarea
@@ -109,7 +111,8 @@ export function ContactForm() {
           onChange={(event) => setMessage(event.target.value)}
           maxLength={CONTACT_MESSAGE_MAX_LENGTH}
           rows={5}
-          className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-foreground/40"
+          aria-invalid={fieldErrors.message && fieldErrors.message.length > 0 ? true : undefined}
+          className="ed-input resize-y leading-relaxed"
           placeholder="What would you like to work on together?"
         />
         {fieldErrors.message && <FieldErrorText messages={fieldErrors.message} />}
@@ -130,7 +133,7 @@ export function ContactForm() {
       </div>
 
       {formError && (
-        <p role="alert" className="text-sm text-accent">
+        <p role="alert" className="ed-error">
           {formError}
         </p>
       )}
@@ -138,7 +141,7 @@ export function ContactForm() {
       <button
         type="submit"
         disabled={status === "submitting"}
-        className="rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-accent-foreground disabled:opacity-60"
+        className="ed-btn ed-btn-primary px-5"
       >
         {status === "submitting" ? "Sending…" : "Send message"}
       </button>
@@ -160,7 +163,7 @@ interface FieldProps {
 function Field({ id, label, value, onChange, type = "text", maxLength, errors, autoComplete }: FieldProps) {
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-foreground">
+      <label htmlFor={id} className="ed-label">
         {label}
       </label>
       <input
@@ -171,7 +174,7 @@ function Field({ id, label, value, onChange, type = "text", maxLength, errors, a
         maxLength={maxLength}
         autoComplete={autoComplete}
         aria-invalid={errors && errors.length > 0 ? true : undefined}
-        className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-foreground/40"
+        className="ed-input"
       />
       {errors && <FieldErrorText messages={errors} />}
     </div>
@@ -180,7 +183,7 @@ function Field({ id, label, value, onChange, type = "text", maxLength, errors, a
 
 function FieldErrorText({ messages }: { readonly messages: readonly string[] }) {
   return (
-    <p role="alert" className="mt-1 text-xs text-accent">
+    <p role="alert" className="ed-error mt-1.5 text-xs">
       {messages[0]}
     </p>
   );

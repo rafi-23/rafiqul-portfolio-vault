@@ -43,22 +43,22 @@ export function AdminBackupTab() {
   return (
     <div className="max-w-lg space-y-8">
       <div className="space-y-2">
-        <h3 className="font-semibold text-foreground">Export</h3>
-        <p className="text-sm text-foreground/60">
+        <h3 className="font-serif text-xl text-foreground">Export</h3>
+        <p className="text-sm text-muted">
           Download everything the admin dashboard has added or changed — vault items, custom sections, section
           order, and profile overrides.
         </p>
         <a
           href="/api/admin/backup"
-          className="inline-block rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground"
+          className="ed-btn ed-btn-primary"
         >
           Download backup
         </a>
       </div>
 
       <div className="space-y-2">
-        <h3 className="font-semibold text-foreground">Import</h3>
-        <p className="text-sm text-foreground/60">
+        <h3 className="font-serif text-xl text-foreground">Import</h3>
+        <p className="text-sm text-muted">
           Importing a backup <strong>replaces</strong> all current admin overrides with the file&apos;s contents.
           It doesn&apos;t touch items from source files (hand-authored or CLI-added via{" "}
           <code className="font-mono">npm run vault:add</code>).
@@ -71,8 +71,8 @@ export function AdminBackupTab() {
           disabled={importing}
           className="text-sm text-foreground"
         />
-        {importError && <p className="text-sm text-accent">{importError}</p>}
-        {importSuccess && <p className="text-sm text-foreground/60">Import succeeded. Refresh the site to see the changes.</p>}
+        {importError && <p className="ed-error">{importError}</p>}
+        {importSuccess && <p className="text-sm text-muted">Import succeeded. Refresh the site to see the changes.</p>}
       </div>
     </div>
   );

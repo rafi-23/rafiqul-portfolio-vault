@@ -130,71 +130,71 @@ export function AdminProfileTab() {
   }
 
   if (loading) {
-    return <p className="text-sm text-foreground/60">Loading…</p>;
+    return <p className="text-sm text-muted">Loading…</p>;
   }
 
   return (
     <div className="max-w-2xl space-y-8">
       <div className="space-y-4">
-        <h3 className="font-semibold text-foreground">Hero & profile</h3>
+        <h3 className="font-serif text-xl text-foreground">Hero & profile</h3>
         <LabeledField label="Headline (leave blank to use the default)" value={headline} onChange={setHeadline} />
         <div>
-          <label className="block text-sm font-medium text-foreground">Summary (leave blank to use the default)</label>
+          <label className="ed-label">Summary (leave blank to use the default)</label>
           <textarea
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
             rows={3}
-            className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground"
+            className="ed-input mt-1"
           />
         </div>
         <LabeledField label="Location (leave blank to use the default)" value={location} onChange={setLocation} />
       </div>
 
       <div className="space-y-3">
-        <h3 className="font-semibold text-foreground">Role tracks</h3>
-        <p className="text-sm text-foreground/60">
+        <h3 className="font-serif text-xl text-foreground">Role tracks</h3>
+        <p className="text-sm text-muted">
           Edit the label and description shown for each track in the track switcher. Tracks themselves can&apos;t be
           added or removed here — vault entries reference these three fixed ids.
         </p>
         {tracks.map((track) => (
-          <div key={track.id} className="space-y-2 rounded-md border border-border bg-surface p-3">
-            <p className="font-mono text-xs uppercase tracking-wide text-foreground/50">{track.id}</p>
+          <div key={track.id} className="ed-panel space-y-2 p-4">
+            <p className="ed-eyebrow">{track.id}</p>
             <input
               value={track.label}
               onChange={(event) => updateTrack(track.id, { label: event.target.value })}
               placeholder="Label"
-              className="w-full rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
+              className="ed-input ed-input-sm"
             />
             <input
               value={track.description}
               onChange={(event) => updateTrack(track.id, { description: event.target.value })}
               placeholder="Description"
-              className="w-full rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
+              className="ed-input ed-input-sm"
             />
           </div>
         ))}
       </div>
 
       <div className="space-y-3">
-        <h3 className="font-semibold text-foreground">Contact links</h3>
+        <h3 className="font-serif text-xl text-foreground">Contact links</h3>
         {contactLinks.map((link, index) => (
           <div key={link.id} className="flex flex-wrap items-center gap-2">
             <input
               value={link.label}
               onChange={(event) => updateContactLink(index, { label: event.target.value })}
               placeholder="Label"
-              className="w-28 rounded-md border border-border bg-surface px-2 py-1 text-sm text-foreground"
+              className="ed-input ed-input-sm w-28"
             />
             <input
               value={link.url}
               onChange={(event) => updateContactLink(index, { url: event.target.value })}
               placeholder="URL (https://, mailto:, or tel:)"
-              className="min-w-0 flex-1 rounded-md border border-border bg-surface px-2 py-1 text-sm text-foreground"
+              className="ed-input ed-input-sm flex-1"
             />
             <select
               value={link.kind}
               onChange={(event) => updateContactLink(index, { kind: event.target.value as ContactLink["kind"] })}
-              className="rounded-md border border-border bg-surface px-2 py-1 text-sm text-foreground"
+              className="ed-input ed-input-sm"
             >
               {(["email", "phone", "social", "website"] as const).map((kind) => (
                 <option key={kind} value={kind}>
@@ -202,21 +202,21 @@ export function AdminProfileTab() {
                 </option>
               ))}
             </select>
-            <button type="button" onClick={() => removeContactLink(index)} className="text-xs text-foreground/60 hover:text-accent">
+            <button type="button" onClick={() => removeContactLink(index)} className="ed-action">
               Remove
             </button>
           </div>
         ))}
-        <button type="button" onClick={addContactLink} className="text-sm text-accent">
+        <button type="button" onClick={addContactLink} className="ed-btn ed-btn-sm w-full border-dashed">
           + Add contact link
         </button>
       </div>
 
-      <div className="space-y-2">
-        <h3 className="font-semibold text-foreground">Core sections</h3>
-        <ul className="space-y-2">
+      <div className="ed-panel space-y-4 p-5 sm:p-6">
+        <h3 className="font-serif text-xl text-foreground">Core sections</h3>
+        <ul className="ed-ledger border-y border-border">
           {coreSettings.map((setting, index) => (
-            <li key={setting.id} className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface px-3 py-2">
+            <li key={setting.id} className="flex items-center justify-between gap-3 py-3">
               <label className="flex items-center gap-2 text-sm text-foreground">
                 <input type="checkbox" checked={setting.visible} onChange={() => toggleCoreVisible(setting.id)} />
                 {CORE_SECTION_LABELS[setting.id]}
@@ -226,7 +226,8 @@ export function AdminProfileTab() {
                   type="button"
                   disabled={index === 0}
                   onClick={() => moveCoreSection(setting.id, -1)}
-                  className="rounded border border-border px-2 py-1 text-xs text-foreground disabled:opacity-40"
+                  aria-label={`Move ${CORE_SECTION_LABELS[setting.id]} up`}
+                  className="ed-btn ed-btn-icon h-7 w-7 text-xs"
                 >
                   ↑
                 </button>
@@ -234,7 +235,8 @@ export function AdminProfileTab() {
                   type="button"
                   disabled={index === coreSettings.length - 1}
                   onClick={() => moveCoreSection(setting.id, 1)}
-                  className="rounded border border-border px-2 py-1 text-xs text-foreground disabled:opacity-40"
+                  aria-label={`Move ${CORE_SECTION_LABELS[setting.id]} down`}
+                  className="ed-btn ed-btn-icon h-7 w-7 text-xs"
                 >
                   ↓
                 </button>
@@ -244,14 +246,14 @@ export function AdminProfileTab() {
         </ul>
       </div>
 
-      {error && <p className="text-sm text-accent">{error}</p>}
-      {status === "saved" && <p className="text-sm text-foreground/60">Saved.</p>}
+      {error && <p className="ed-error">{error}</p>}
+      {status === "saved" && <p className="text-sm text-muted">Saved.</p>}
 
       <button
         type="button"
         onClick={handleSave}
         disabled={status === "saving"}
-        className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground disabled:opacity-60"
+        className="ed-btn ed-btn-primary"
       >
         {status === "saving" ? "Saving…" : "Save changes"}
       </button>
@@ -262,12 +264,12 @@ export function AdminProfileTab() {
 function LabeledField({ label, value, onChange }: { readonly label: string; readonly value: string; readonly onChange: (value: string) => void }) {
   return (
     <label className="block text-sm">
-      <span className="font-medium text-foreground">{label}</span>
+      <span className="ed-label">{label}</span>
       <input
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground"
+        className="ed-input mt-1"
       />
     </label>
   );

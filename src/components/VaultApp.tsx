@@ -53,13 +53,27 @@ function VaultAppInner() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/95 px-6 py-3 backdrop-blur">
-        <ErrorBoundary label="Track switcher">
-          <TrackSwitcher tracks={data.tracks} value={track} onChange={setTrack} />
-        </ErrorBoundary>
-        <ErrorBoundary label="Theme toggle">
-          <ThemeToggle />
-        </ErrorBoundary>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:bg-background focus:px-3 focus:py-2 focus:text-sm"
+      >
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/75">
+        <div className="ed-shell flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3">
+          <a href="#main-content" className="group flex items-baseline gap-3" aria-label={`${data.identity.name} — back to top`}>
+            <span className="font-serif text-lg leading-none tracking-tight text-foreground">{data.identity.name}</span>
+            <span className="ed-eyebrow hidden transition-colors group-hover:text-accent md:inline">Portfolio &amp; Archive</span>
+          </a>
+          <div className="flex items-center gap-3">
+            <ErrorBoundary label="Track switcher">
+              <TrackSwitcher tracks={data.tracks} value={track} onChange={setTrack} />
+            </ErrorBoundary>
+            <ErrorBoundary label="Theme toggle">
+              <ThemeToggle />
+            </ErrorBoundary>
+          </div>
+        </div>
       </header>
       {/*
         Bottom padding keeps whichever section ends up last (section order
@@ -68,8 +82,10 @@ function VaultAppInner() {
         badge (see devIndicators in next.config.ts) floats over page
         content at a fixed screen corner regardless of scroll position,
         and would otherwise overlap the final section's form fields/buttons.
+        `ed-counter-root` resets the CSS counter that numbers each section
+        head (§ 01, § 02…) in rendered order.
       */}
-      <main className="pb-24">
+      <main id="main-content" tabIndex={-1} className="ed-counter-root flex-1 focus:outline-none">
         {orderedSections.map((setting) => {
           if (setting.kind === "core") {
             return (
@@ -86,6 +102,12 @@ function VaultAppInner() {
           ) : null;
         })}
       </main>
+      <footer className="border-t border-border pb-24">
+        <div className="ed-shell flex flex-wrap items-baseline justify-between gap-4 py-10">
+          <p className="font-serif text-base text-foreground">{data.identity.name}</p>
+          <p className="ed-eyebrow">Portfolio · Document vault · Kept by hand</p>
+        </div>
+      </footer>
       <ErrorBoundary label="Evidence viewer">
         <EvidenceViewerModal entry={selectedEntry} onClose={() => setSelectedEntry(null)} />
       </ErrorBoundary>
@@ -105,7 +127,7 @@ interface VaultAppProps {
 function AppLoadingFallback() {
   return (
     <div className="flex min-h-screen items-center justify-center">
-      <p className="font-mono text-sm text-foreground/50">Loading…</p>
+      <p className="ed-eyebrow animate-pulse">Opening the archive…</p>
     </div>
   );
 }

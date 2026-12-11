@@ -3,10 +3,18 @@
 import { getSafeEmbedUrl } from "@/security/urlGuard";
 import type { CustomSection, CustomSectionEntry } from "@/types/adminStore";
 import { SafeLink } from "./SafeLink";
+import { SectionHeader } from "./SectionHeader";
 
 interface CustomSectionRendererProps {
   readonly section: CustomSection;
 }
+
+const LAYOUT_EYEBROW: Record<CustomSection["layout"], string> = {
+  cards: "Collection",
+  list: "Register",
+  timeline: "Chronology",
+  "media-grid": "Plates",
+};
 
 /**
  * Renders an admin-defined custom section in one of four layouts. Entry
@@ -19,102 +27,185 @@ export function CustomSectionRenderer({ section }: CustomSectionRendererProps) {
     return null;
   }
 
-  return (
-    <section aria-labelledby={`custom-section-${section.id}`} className="border-b border-border">
-      <div className="mx-auto max-w-5xl px-6 py-14">
-        <h2 id={`custom-section-${section.id}`} className="text-2xl font-semibold text-foreground">
-          {section.title}
-        </h2>
-        {section.subtitle && <p className="mt-2 max-w-2xl text-foreground/70">{section.subtitle}</p>}
+  const headingId = `custom-section-${section.id}`;
 
-        <div className="mt-6">
-          {section.layout === "timeline" ? (
-            <ol className="space-y-4">
-              {section.entries.map((entry) => (
-                <li key={entry.id}>
-                  <CustomEntryCard entry={entry} />
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <div
-              className={
-                section.layout === "list"
-                  ? "space-y-4"
-                  : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-              }
-            >
-              {section.entries.map((entry) => (
-                <CustomEntryCard key={entry.id} entry={entry} showMedia={section.layout === "media-grid"} />
-              ))}
-            </div>
-          )}
-        </div>
+  return (
+    <section aria-labelledby={headingId} className="ed-section">
+      <div className="ed-shell">
+        <SectionHeader id={headingId} eyebrow={LAYOUT_EYEBROW[section.layout]} title={section.title} lede={section.subtitle} />
+        {section.layout === "cards" && <CardsLayout entries={section.entries} />}
+        {section.layout === "list" && <ListLayout entries={section.entries} />}
+        {section.layout === "timeline" && <TimelineLayout entries={section.entries} />}
+        {section.layout === "media-grid" && <MediaGridLayout entries={section.entries} />}
       </div>
     </section>
   );
 }
 
-function CustomEntryCard({ entry, showMedia = false }: { readonly entry: CustomSectionEntry; readonly showMedia?: boolean }) {
-  const embedUrl = entry.videoUrl ? getSafeEmbedUrl(entry.videoUrl, "youtube") : null;
+interface LayoutProps {
+  readonly entries: readonly CustomSectionEntry[];
+}
 
+function catalogueNumber(position: number): string {
+  return String(position + 1).padStart(2, "0");
+}
+
+function CardsLayout({ entries }: LayoutProps) {
   return (
-    <article className="h-full rounded-lg border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-semibold text-foreground">{entry.title}</p>
-        {entry.date && <p className="font-mono text-xs text-foreground/60">{entry.date}</p>}
-      </div>
+    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {entries.map((entry, position) => (
+        <li key={entry.id} className="flex">
+          <article className="ed-card flex w-full flex-col p-5">
+            <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+              <span className="ed-num">Nº {catalogueNumber(position)}</span>
+              {entry.date && <span className="ed-meta">{entry.date}</span>}
+            </div>
+            <h3 className="mt-4 font-serif text-[1.3125rem] leading-snug text-foreground text-balance">{entry.title}</h3>
+            {entry.description && <p className="mt-2 text-sm leading-relaxed text-muted">{entry.description}</p>}
+            <EntryTags tags={entry.tags} />
+            <EntryActions entry={entry} embedded={false} className="mt-auto pt-5" />
+          </article>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-      {entry.description && <p className="mt-1 text-sm text-foreground/70">{entry.description}</p>}
+function ListLayout({ entries }: LayoutProps) {
+  return (
+    <ol className="ed-ledger border-y border-border">
+      {entries.map((entry, position) => (
+        <li key={entry.id} className="grid gap-x-6 gap-y-3 py-6 sm:grid-cols-[3rem_minmax(0,1fr)_auto]">
+          <span className="ed-num pt-1.5">{catalogueNumber(position)}</span>
+          <div className="min-w-0">
+            <h3 className="font-serif text-xl leading-snug text-foreground">{entry.title}</h3>
+            {entry.description && <p className="ed-prose mt-1.5 text-[0.9375rem] text-muted">{entry.description}</p>}
+            <EntryTags tags={entry.tags} />
+          </div>
+          <div className="flex flex-col gap-3 sm:items-end">
+            {entry.date && <span className="ed-meta whitespace-nowrap">{entry.date}</span>}
+            <EntryActions entry={entry} embedded={false} />
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-      {showMedia && embedUrl && (
-        <div className="mt-3 aspect-video overflow-hidden rounded-md border border-border">
-          <iframe
-            src={embedUrl}
-            title={entry.title}
-            allow="encrypted-media; picture-in-picture"
-            allowFullScreen
-            className="h-full w-full"
+function TimelineLayout({ entries }: LayoutProps) {
+  return (
+    <ol className="relative md:ml-[11rem]">
+      {/* The spine: a single hairline the markers sit on. */}
+      <span aria-hidden="true" className="absolute bottom-2 left-[5px] top-2 w-px bg-rule" />
+      {entries.map((entry) => (
+        <li key={entry.id} className="relative pb-10 pl-8 last:pb-0">
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-[0.55rem] h-[11px] w-[11px] rounded-full border border-accent bg-background"
           />
-        </div>
-      )}
+          {entry.date && (
+            <p className="ed-meta text-accent md:absolute md:-left-[11rem] md:top-[0.4rem] md:w-[9.5rem] md:text-right">
+              {entry.date}
+            </p>
+          )}
+          <div className="mt-1 md:mt-0">
+            <h3 className="font-serif text-xl leading-snug text-foreground">{entry.title}</h3>
+            {entry.description && <p className="ed-prose mt-2 text-[0.9375rem] text-muted">{entry.description}</p>}
+            <EntryTags tags={entry.tags} />
+            <EntryActions entry={entry} embedded={false} className="mt-4" />
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-      {(entry.tags ?? []).length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1">
-          {(entry.tags ?? []).map((tag) => (
-            <span key={tag} className="rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-foreground/60">
-              #{tag}
-            </span>
-          ))}
-        </div>
-      )}
+function MediaGridLayout({ entries }: LayoutProps) {
+  return (
+    <ul className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+      {entries.map((entry, position) => {
+        const embedUrl = entry.videoUrl ? getSafeEmbedUrl(entry.videoUrl, "youtube") : null;
+        return (
+          <li key={entry.id}>
+            <figure className="flex h-full flex-col">
+              <div className="ed-panel aspect-video overflow-hidden p-1.5">
+                {embedUrl ? (
+                  <iframe
+                    src={embedUrl}
+                    title={entry.title}
+                    allow="encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    loading="lazy"
+                    className="h-full w-full rounded-[1px] bg-foreground/5"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center border border-dashed border-rule">
+                    <span className="ed-eyebrow">Plate {catalogueNumber(position)}</span>
+                  </div>
+                )}
+              </div>
+              <figcaption className="mt-4 flex flex-1 flex-col">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="ed-num">Fig. {catalogueNumber(position)}</span>
+                  {entry.date && <span className="ed-meta">{entry.date}</span>}
+                </div>
+                <h3 className="mt-2 font-serif text-lg leading-snug text-foreground">{entry.title}</h3>
+                {entry.description && <p className="mt-1.5 text-sm leading-relaxed text-muted">{entry.description}</p>}
+                <EntryTags tags={entry.tags} />
+                <EntryActions entry={entry} embedded={Boolean(embedUrl)} className="mt-auto pt-4" />
+              </figcaption>
+            </figure>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        {entry.pdfUrl && (
-          <SafeLink
-            href={entry.pdfUrl}
-            className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:border-accent"
-          >
-            View PDF
-          </SafeLink>
-        )}
-        {entry.videoUrl && !embedUrl && (
-          <SafeLink
-            href={entry.videoUrl}
-            className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:border-accent"
-          >
-            Watch video
-          </SafeLink>
-        )}
-        {entry.url && (
-          <SafeLink
-            href={entry.url}
-            className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:border-accent"
-          >
-            Visit link
-          </SafeLink>
-        )}
-      </div>
-    </article>
+function EntryTags({ tags }: { readonly tags?: readonly string[] }) {
+  if (!tags || tags.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="mt-3 flex flex-wrap gap-1" aria-label="Tags">
+      {tags.map((tag) => (
+        <li key={tag} className="ed-tag">
+          {tag}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface EntryActionsProps {
+  readonly entry: CustomSectionEntry;
+  /** True when the video is already embedded inline, so a "Watch" link would be redundant. */
+  readonly embedded: boolean;
+  readonly className?: string;
+}
+
+function EntryActions({ entry, embedded, className }: EntryActionsProps) {
+  const showVideo = Boolean(entry.videoUrl) && !embedded;
+  if (!entry.pdfUrl && !showVideo && !entry.url) {
+    return null;
+  }
+  return (
+    <div className={`flex flex-wrap gap-x-5 gap-y-2 ${className ?? ""}`}>
+      {entry.pdfUrl && (
+        <SafeLink href={entry.pdfUrl} className="ed-link text-sm">
+          View PDF
+        </SafeLink>
+      )}
+      {showVideo && entry.videoUrl && (
+        <SafeLink href={entry.videoUrl} className="ed-link text-sm">
+          Watch video
+        </SafeLink>
+      )}
+      {entry.url && (
+        <SafeLink href={entry.url} className="ed-link text-sm">
+          Visit link
+        </SafeLink>
+      )}
+    </div>
   );
 }

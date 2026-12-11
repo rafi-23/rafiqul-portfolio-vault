@@ -310,19 +310,19 @@ export function AdminVaultItemsTab() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search by title or id…"
-          className="min-w-0 flex-1 rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground sm:max-w-sm"
+          className="ed-input flex-1 sm:max-w-sm"
         />
         <button
           type="button"
           onClick={startAdd}
-          className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground"
+          className="ed-btn ed-btn-primary"
         >
           Add item
         </button>
       </div>
 
-      {listError && <p className="text-sm text-accent">{listError}</p>}
-      {loading && <p className="text-sm text-foreground/60">Loading…</p>}
+      {listError && <p className="ed-error">{listError}</p>}
+      {loading && <p className="text-sm text-muted">Loading…</p>}
 
       {showForm && (
         <ItemForm
@@ -337,7 +337,7 @@ export function AdminVaultItemsTab() {
       )}
 
       {!loading && (
-        <div className="space-y-6">
+        <div className="space-y-12">
           <ItemList
             title="Admin-added items"
             items={filteredAdmin}
@@ -421,31 +421,33 @@ interface ItemListProps {
 function ItemList({ title, items, onEdit, onDelete, onMove, editable }: ItemListProps) {
   return (
     <div>
-      <h3 className="font-mono text-xs uppercase tracking-wide text-foreground/60">
-        {title} ({items.length})
+      <h3 className="ed-eyebrow flex items-baseline justify-between gap-3">
+        <span>{title}</span>
+        <span className="ed-num">{String(items.length).padStart(2, "0")}</span>
       </h3>
       {editable && !onMove && items.length > 1 && (
-        <p className="mt-1 text-xs text-foreground/50">Clear the search box to reorder items.</p>
+        <p className="mt-1.5 text-xs text-muted">Clear the search box to reorder items.</p>
       )}
-      <ul className="mt-2 space-y-2">
+      <ul className="ed-ledger mt-3 border-y border-border">
         {items.map((item, index) => (
           <li
             key={item.id}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 py-2"
+            className="group flex flex-wrap items-center justify-between gap-3 px-1 py-3 transition-colors hover:bg-surface/60"
           >
-            <div>
-              <span className="font-mono text-xs text-foreground/50">{item.kind}</span>{" "}
-              <span className="text-sm text-foreground">{item.title}</span>
+            <div className="flex min-w-0 items-baseline gap-3">
+              <span className="ed-num w-6 shrink-0">{String(index + 1).padStart(2, "0")}</span>
+              <span className="ed-tag shrink-0 uppercase">{item.kind}</span>
+              <span className="min-w-0 truncate text-[0.9375rem] text-foreground">{item.title}</span>
             </div>
             {editable && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-4">
                 {onMove && (
                   <span className="flex gap-1">
                     <button
                       type="button"
                       disabled={index === 0}
                       onClick={() => onMove(item.id, -1)}
-                      className="rounded border border-border px-2 py-1 text-xs text-foreground disabled:opacity-40"
+                      className="ed-btn ed-btn-icon h-7 w-7 text-xs"
                       aria-label={`Move "${item.title}" up`}
                     >
                       ↑
@@ -454,24 +456,24 @@ function ItemList({ title, items, onEdit, onDelete, onMove, editable }: ItemList
                       type="button"
                       disabled={index === items.length - 1}
                       onClick={() => onMove(item.id, 1)}
-                      className="rounded border border-border px-2 py-1 text-xs text-foreground disabled:opacity-40"
+                      className="ed-btn ed-btn-icon h-7 w-7 text-xs"
                       aria-label={`Move "${item.title}" down`}
                     >
                       ↓
                     </button>
                   </span>
                 )}
-                <button type="button" onClick={() => onEdit?.(item)} className="text-xs text-foreground/70 hover:text-accent">
+                <button type="button" onClick={() => onEdit?.(item)} className="ed-action">
                   Edit
                 </button>
-                <button type="button" onClick={() => onDelete?.(item.id)} className="text-xs text-foreground/70 hover:text-accent">
+                <button type="button" onClick={() => onDelete?.(item.id)} className="ed-action">
                   Delete
                 </button>
               </div>
             )}
           </li>
         ))}
-        {items.length === 0 && <li className="text-sm text-foreground/50">None.</li>}
+        {items.length === 0 && <li className="px-1 py-4 text-sm text-muted">Nothing here yet.</li>}
       </ul>
     </div>
   );
@@ -498,9 +500,12 @@ function ItemForm({ form, onChange, onSubmit, onCancel, submitting, error, isEdi
         event.preventDefault();
         onSubmit();
       }}
-      className="space-y-4 rounded-lg border border-border bg-surface p-5"
+      className="ed-panel space-y-5 p-5 sm:p-6"
     >
-      <h3 className="font-semibold text-foreground">{isEditing ? "Edit item" : "Add item"}</h3>
+      <div className="flex items-baseline justify-between gap-3 border-b border-border pb-4">
+        <h3 className="font-serif text-2xl text-foreground">{isEditing ? "Edit item" : "New item"}</h3>
+        <span className="ed-eyebrow text-accent">{isEditing ? "Editing" : "Draft"}</span>
+      </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <LabeledSelect
@@ -516,12 +521,12 @@ function ItemForm({ form, onChange, onSubmit, onCancel, submitting, error, isEdi
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-foreground">Summary</label>
+        <label className="ed-label">Summary</label>
         <textarea
           value={form.description}
           onChange={(event) => set("description", event.target.value)}
           rows={3}
-          className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+          className="ed-input mt-1"
         />
       </div>
 
@@ -640,16 +645,16 @@ function ItemForm({ form, onChange, onSubmit, onCancel, submitting, error, isEdi
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-accent">
+        <p role="alert" className="ed-error">
           {error}
         </p>
       )}
 
       <div className="flex gap-2">
-        <button type="submit" disabled={submitting} className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground disabled:opacity-60">
+        <button type="submit" disabled={submitting} className="ed-btn ed-btn-primary">
           {submitting ? "Saving…" : "Save"}
         </button>
-        <button type="button" onClick={onCancel} className="rounded-full border border-border px-4 py-2 text-sm text-foreground">
+        <button type="button" onClick={onCancel} className="ed-btn">
           Cancel
         </button>
       </div>
@@ -670,13 +675,13 @@ function LabeledInput({
 }) {
   return (
     <label className="block text-sm">
-      <span className="font-medium text-foreground">{label}</span>
+      <span className="ed-label">{label}</span>
       <input
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+        className="ed-input mt-1"
       />
     </label>
   );
@@ -697,12 +702,12 @@ function LabeledSelect({
 }) {
   return (
     <label className="block text-sm">
-      <span className="font-medium text-foreground">{label}</span>
+      <span className="ed-label">{label}</span>
       <select
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground disabled:opacity-60"
+        className="ed-input mt-1"
       >
         {options.map((option) => (
           <option key={option} value={option}>

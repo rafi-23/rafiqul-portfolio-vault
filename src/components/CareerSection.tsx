@@ -4,71 +4,90 @@ import { formatEntryDateRange, isPending, sortByDateDesc } from "@/lib/vaultQuer
 import type { TrackId } from "@/types/profile";
 import { PendingBadge } from "./PendingBadge";
 import { useProfileData } from "./ProfileDataContext";
+import { SectionHeader } from "./SectionHeader";
 
 interface CareerSectionProps {
   readonly track: TrackId;
 }
 
+interface CareerRow {
+  readonly id: string;
+  readonly role: string;
+  readonly place: string;
+  readonly description: string;
+  readonly dateRange: string;
+  readonly pending: boolean;
+}
+
 export function CareerSection({ track }: CareerSectionProps) {
   const { index } = useProfileData();
-  const experience = sortByDateDesc(index.getEntriesByKind("experience")).filter(
-    (entry) => track === "all" || entry.trackIds.includes(track),
-  );
-  const leadership = sortByDateDesc(index.getEntriesByKind("leadership")).filter(
-    (entry) => track === "all" || entry.trackIds.includes(track),
-  );
+  const experience: CareerRow[] = sortByDateDesc(index.getEntriesByKind("experience"))
+    .filter((entry) => track === "all" || entry.trackIds.includes(track))
+    .map((entry) => ({
+      id: entry.id,
+      role: entry.role,
+      place: entry.company,
+      description: entry.description,
+      dateRange: formatEntryDateRange(entry),
+      pending: isPending(entry),
+    }));
+  const leadership: CareerRow[] = sortByDateDesc(index.getEntriesByKind("leadership"))
+    .filter((entry) => track === "all" || entry.trackIds.includes(track))
+    .map((entry) => ({
+      id: entry.id,
+      role: entry.role,
+      place: entry.organization,
+      description: entry.description,
+      dateRange: formatEntryDateRange(entry),
+      pending: isPending(entry),
+    }));
 
   if (experience.length === 0 && leadership.length === 0) {
     return null;
   }
 
   return (
-    <section aria-labelledby="career-heading" className="border-b border-border">
-      <div className="mx-auto max-w-5xl px-6 py-14">
-        <h2 id="career-heading" className="text-2xl font-semibold text-foreground">
-          Experience & Leadership
-        </h2>
-
-        {experience.length > 0 && (
-          <>
-            <h3 className="mt-8 font-mono text-xs uppercase tracking-wide text-foreground/60">Experience</h3>
-            <ol className="mt-3 space-y-3">
-              {experience.map((entry) => (
-                <li key={entry.id} className="rounded-lg border border-border bg-surface p-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="font-semibold text-foreground">
-                      {entry.role} — {entry.company}
-                    </p>
-                    <p className="font-mono text-xs text-foreground/60">{formatEntryDateRange(entry)}</p>
-                  </div>
-                  <p className="mt-1 text-sm text-foreground/70">{entry.description}</p>
-                  {isPending(entry) && <PendingBadge className="mt-2" />}
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
-
-        {leadership.length > 0 && (
-          <>
-            <h3 className="mt-10 font-mono text-xs uppercase tracking-wide text-foreground/60">Leadership</h3>
-            <ol className="mt-3 space-y-3">
-              {leadership.map((entry) => (
-                <li key={entry.id} className="rounded-lg border border-border bg-surface p-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="font-semibold text-foreground">
-                      {entry.role} — {entry.organization}
-                    </p>
-                    <p className="font-mono text-xs text-foreground/60">{formatEntryDateRange(entry)}</p>
-                  </div>
-                  <p className="mt-1 text-sm text-foreground/70">{entry.description}</p>
-                  {isPending(entry) && <PendingBadge className="mt-2" />}
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
+    <section aria-labelledby="career-heading" className="ed-section">
+      <div className="ed-shell">
+        <SectionHeader id="career-heading" eyebrow="Record" title="Experience & Leadership" />
+        <div className="space-y-14">
+          {experience.length > 0 && <CareerLedger letter="A" label="Experience" rows={experience} />}
+          {leadership.length > 0 && <CareerLedger letter="B" label="Leadership" rows={leadership} />}
+        </div>
       </div>
     </section>
+  );
+}
+
+interface CareerLedgerProps {
+  readonly letter: string;
+  readonly label: string;
+  readonly rows: readonly CareerRow[];
+}
+
+/** A hairline-ruled ledger: dates in a narrow margin column, the role and narrative beside it. */
+function CareerLedger({ letter, label, rows }: CareerLedgerProps) {
+  return (
+    <div className="grid gap-4 md:grid-cols-[11rem_minmax(0,1fr)] md:gap-8">
+      <h3 className="ed-eyebrow md:pt-6">
+        <span className="text-accent">{letter}.</span> {label}
+      </h3>
+      <ol className="ed-ledger border-y border-border">
+        {rows.map((row) => (
+          <li key={row.id} className="grid gap-x-8 gap-y-2 py-6 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="min-w-0">
+              <p className="font-serif text-xl leading-snug text-foreground">
+                {row.role}
+                <span className="text-muted"> — {row.place}</span>
+              </p>
+              <p className="ed-prose mt-2 text-[0.9375rem] text-muted">{row.description}</p>
+            </div>
+            <div className="sm:text-right">
+              {row.pending ? <PendingBadge /> : <p className="ed-meta whitespace-nowrap">{row.dateRange}</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

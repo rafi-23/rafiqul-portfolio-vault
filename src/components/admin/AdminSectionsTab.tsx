@@ -115,7 +115,7 @@ export function AdminSectionsTab() {
   }
 
   if (loading) {
-    return <p className="text-sm text-foreground/60">Loading…</p>;
+    return <p className="text-sm text-muted">Loading…</p>;
   }
 
   const orderedSections = [...sections].sort((a, b) => {
@@ -125,26 +125,29 @@ export function AdminSectionsTab() {
   });
 
   return (
-    <div className="max-w-3xl space-y-8">
-      <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
-        <h3 className="font-semibold text-foreground">New section</h3>
+    <div className="space-y-8">
+      <div className="ed-panel space-y-4 p-5 sm:p-6">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-serif text-xl text-foreground">New section</h3>
+          <span className="ed-eyebrow">Draft</span>
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <input
             value={newTitle}
             onChange={(event) => setNewTitle(event.target.value)}
             placeholder="Title"
-            className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground sm:col-span-1"
+            className="ed-input sm:col-span-1"
           />
           <input
             value={newSubtitle}
             onChange={(event) => setNewSubtitle(event.target.value)}
             placeholder="Subtitle (optional)"
-            className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground sm:col-span-1"
+            className="ed-input sm:col-span-1"
           />
           <select
             value={newLayout}
             onChange={(event) => setNewLayout(event.target.value as SectionLayout)}
-            className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+            className="ed-input"
           >
             {LAYOUTS.map((layout) => (
               <option key={layout} value={layout}>
@@ -153,8 +156,8 @@ export function AdminSectionsTab() {
             ))}
           </select>
         </div>
-        {createError && <p className="text-sm text-accent">{createError}</p>}
-        <button type="button" onClick={handleCreate} className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
+        {createError && <p className="ed-error">{createError}</p>}
+        <button type="button" onClick={handleCreate} className="ed-btn ed-btn-primary">
           Create section
         </button>
       </div>
@@ -165,6 +168,7 @@ export function AdminSectionsTab() {
           <SectionEditor
             key={section.id}
             section={section}
+            position={index + 1}
             visible={setting?.visible ?? true}
             canMoveUp={index > 0}
             canMoveDown={index < orderedSections.length - 1}
@@ -181,6 +185,7 @@ export function AdminSectionsTab() {
 
 interface SectionEditorProps {
   readonly section: CustomSection;
+  readonly position: number;
   readonly visible: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
@@ -190,7 +195,7 @@ interface SectionEditorProps {
   readonly onSaved: () => void;
 }
 
-function SectionEditor({ section, visible, canMoveUp, canMoveDown, onMove, onToggleVisible, onDelete, onSaved }: SectionEditorProps) {
+function SectionEditor({ section, position, visible, canMoveUp, canMoveDown, onMove, onToggleVisible, onDelete, onSaved }: SectionEditorProps) {
   const [title, setTitle] = useState(section.title);
   const [subtitle, setSubtitle] = useState(section.subtitle ?? "");
   const [layout, setLayout] = useState<SectionLayout>(section.layout);
@@ -224,37 +229,44 @@ function SectionEditor({ section, visible, canMoveUp, canMoveDown, onMove, onTog
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className={`ed-panel space-y-4 p-5 sm:p-6 ${visible ? "" : "border-dashed border-rule"}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <div className="flex items-baseline gap-3">
+          <span className="ed-num text-accent">§ {String(position).padStart(2, "0")}</span>
+          <span className="font-serif text-xl text-foreground">{section.title}</span>
+          <span className="ed-tag">{section.layout}</span>
+          {!visible && <span className="ed-eyebrow">Hidden</span>}
+        </div>
         <div className="flex items-center gap-2">
-          <button type="button" disabled={!canMoveUp} onClick={() => onMove(-1)} className="rounded border border-border px-2 py-1 text-xs disabled:opacity-40">
+          <button type="button" disabled={!canMoveUp} onClick={() => onMove(-1)} aria-label={`Move "${section.title}" up`} className="ed-btn ed-btn-icon h-7 w-7 text-xs">
             ↑
           </button>
-          <button type="button" disabled={!canMoveDown} onClick={() => onMove(1)} className="rounded border border-border px-2 py-1 text-xs disabled:opacity-40">
+          <button type="button" disabled={!canMoveDown} onClick={() => onMove(1)} aria-label={`Move "${section.title}" down`} className="ed-btn ed-btn-icon h-7 w-7 text-xs">
             ↓
           </button>
           <label className="flex items-center gap-1.5 text-sm text-foreground">
             <input type="checkbox" checked={visible} onChange={onToggleVisible} />
             Visible
           </label>
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+          <button type="button" onClick={onDelete} className="ed-action">
+            Delete
+          </button>
         </div>
-        <button type="button" onClick={onDelete} className="text-xs text-foreground/60 hover:text-accent">
-          Delete section
-        </button>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <input value={title} onChange={(event) => setTitle(event.target.value)} className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground" />
+        <input value={title} onChange={(event) => setTitle(event.target.value)} aria-label="Section title" className="ed-input font-serif text-base" />
         <input
           value={subtitle}
           onChange={(event) => setSubtitle(event.target.value)}
           placeholder="Subtitle"
-          className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+          className="ed-input"
         />
         <select
           value={layout}
           onChange={(event) => setLayout(event.target.value as SectionLayout)}
-          className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+          className="ed-input"
         >
           {LAYOUTS.map((option) => (
             <option key={option} value={option}>
@@ -265,35 +277,38 @@ function SectionEditor({ section, visible, canMoveUp, canMoveDown, onMove, onTog
       </div>
 
       <div className="space-y-2">
-        <h4 className="font-mono text-xs uppercase tracking-wide text-foreground/60">Entries</h4>
+        <h4 className="ed-eyebrow flex items-baseline justify-between border-t border-border pt-4">
+          <span>Entries</span>
+          <span className="ed-num">{String(entries.length).padStart(2, "0")}</span>
+        </h4>
         {entries.map((entry, index) => (
-          <div key={entry.id} className="grid grid-cols-1 gap-2 rounded-md border border-border bg-background p-3 sm:grid-cols-6">
+          <div key={entry.id} className="grid grid-cols-1 gap-2 rounded-[2px] border border-border bg-background p-3 sm:grid-cols-6">
             <input
               value={entry.title}
               onChange={(event) => updateEntry(index, { title: event.target.value })}
               placeholder="Title"
-              className="rounded-md border border-border bg-surface px-2 py-1 text-sm text-foreground sm:col-span-2"
+              className="ed-input ed-input-sm sm:col-span-2"
             />
             <input
               value={entry.date ?? ""}
               onChange={(event) => updateEntry(index, { date: event.target.value || undefined })}
               placeholder="Date"
-              className="rounded-md border border-border bg-surface px-2 py-1 text-sm text-foreground"
+              className="ed-input ed-input-sm"
             />
             <input
               value={entry.url ?? ""}
               onChange={(event) => updateEntry(index, { url: event.target.value || undefined })}
               placeholder="URL"
-              className="rounded-md border border-border bg-surface px-2 py-1 text-sm text-foreground"
+              className="ed-input ed-input-sm"
             />
             <div className="flex items-center gap-2 sm:col-span-2">
               <input
                 value={entry.videoUrl ?? ""}
                 onChange={(event) => updateEntry(index, { videoUrl: event.target.value || undefined })}
                 placeholder="Video URL"
-                className="min-w-0 flex-1 rounded-md border border-border bg-surface px-2 py-1 text-sm text-foreground"
+                className="ed-input ed-input-sm flex-1"
               />
-              <button type="button" onClick={() => removeEntry(index)} className="text-xs text-foreground/60 hover:text-accent">
+              <button type="button" onClick={() => removeEntry(index)} aria-label={`Remove entry ${index + 1}`} className="ed-action">
                 ✕
               </button>
             </div>
@@ -311,21 +326,21 @@ function SectionEditor({ section, visible, canMoveUp, canMoveDown, onMove, onTog
               onChange={(event) => updateEntry(index, { description: event.target.value || undefined })}
               placeholder="Description"
               rows={2}
-              className="rounded-md border border-border bg-surface px-2 py-1 text-sm text-foreground sm:col-span-6"
+              className="ed-input ed-input-sm sm:col-span-6"
             />
           </div>
         ))}
-        <button type="button" onClick={() => setEntries([...entries, emptyEntry()])} className="text-sm text-accent">
+        <button type="button" onClick={() => setEntries([...entries, emptyEntry()])} className="ed-btn ed-btn-sm w-full border-dashed">
           + Add entry
         </button>
       </div>
 
-      {error && <p className="text-sm text-accent">{error}</p>}
+      {error && <p className="ed-error">{error}</p>}
       <button
         type="button"
         onClick={handleSave}
         disabled={saving}
-        className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground disabled:opacity-60"
+        className="ed-btn ed-btn-primary"
       >
         {saving ? "Saving…" : "Save section"}
       </button>

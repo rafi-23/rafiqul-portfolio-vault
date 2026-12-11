@@ -397,7 +397,7 @@ const cvProfileSchema: z.ZodType<CVProfile> = z
   });
 
 const typographyTokenSchema: z.ZodType<TypographyToken> = z.object({
-  role: z.enum(["sans", "mono"]),
+  role: z.enum(["sans", "serif", "mono"]),
   cssVariable: z.string().min(1),
   fontFamily: z.string().min(1),
   recommendation: z.string().min(1),

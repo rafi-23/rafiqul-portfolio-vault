@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { fadeVariants, modalContentVariants } from "@/lib/motion";
 import { formatEntryDate, formatEntryDateRange, isPending } from "@/lib/vaultQuery";
 import { getSafeEmbedUrl } from "@/security/urlGuard";
@@ -20,29 +20,85 @@ interface EvidenceViewerModalProps {
  * raw iframe to an unvalidated URL — see `getSafeEmbedUrl`), project/event
  * case studies, and guarded external links via `SafeLink`.
  */
+const KIND_LABEL: Record<VaultEntry["kind"], string> = {
+  cv: "Curriculum vitae",
+  project: "Project",
+  video: "Recording",
+  pdf: "Document",
+  link: "Link",
+  event: "Event",
+  experience: "Experience",
+  leadership: "Leadership",
+  education: "Education",
+  award: "Award",
+};
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
+
 export function EvidenceViewerModal({ entry, onClose }: EvidenceViewerModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  // The parent passes a fresh arrow each render; keeping it in a ref means
+  // the open/close effect below runs once per open, not on every render
+  // (which would otherwise steal focus back to the dialog mid-interaction).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const isOpen = entry !== null;
 
   useEffect(() => {
-    if (!entry) {
+    if (!isOpen) {
       return;
     }
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     dialogRef.current?.focus();
 
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === "Escape") {
-        onClose();
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) {
+        return;
+      }
+      // Keep Tab / Shift+Tab cycling inside the dialog.
+      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === dialogRef.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
       }
     }
+
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [entry, onClose]);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus();
+    };
+  }, [isOpen]);
+
+  const tags = entry?.tags ?? [];
 
   return (
     <AnimatePresence>
       {entry && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--scrim)] p-0 backdrop-blur-[2px] sm:items-center sm:p-6"
           variants={fadeVariants}
           initial="initial"
           animate="animate"
@@ -54,35 +110,57 @@ export function EvidenceViewerModal({ entry, onClose }: EvidenceViewerModalProps
             role="dialog"
             aria-modal="true"
             aria-labelledby="evidence-modal-heading"
+            aria-describedby="evidence-modal-description"
             tabIndex={-1}
             variants={modalContentVariants}
             initial="initial"
             animate="animate"
             exit="exit"
             onClick={(event) => event.stopPropagation()}
-            className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-border bg-background p-6 shadow-xl focus:outline-none"
+            className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[4px] border border-rule bg-background shadow-[0_1px_0_var(--sheen)_inset,0_24px_60px_-30px_rgb(0_0_0/0.35)] focus:outline-none sm:max-h-[88vh] sm:rounded-[4px]"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="font-mono text-xs uppercase tracking-wide text-accent">{entry.kind}</p>
-                <h2 id="evidence-modal-heading" className="mt-1 text-xl font-semibold text-foreground">
-                  {entry.title}
-                </h2>
+            {/* Document chrome: what this is, and how to leave. */}
+            <div className="flex items-center justify-between gap-4 border-b border-border bg-surface px-5 py-3 sm:px-7">
+              <p className="ed-eyebrow flex min-w-0 items-center gap-3">
+                <span className="text-accent">{KIND_LABEL[entry.kind]}</span>
+                <span aria-hidden="true" className="h-px w-5 bg-rule" />
+                <span className="truncate normal-case tracking-normal">{entry.id}</span>
+              </p>
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="hidden items-center gap-1.5 sm:flex" aria-hidden="true">
+                  <kbd className="ed-kbd">Esc</kbd>
+                  <span className="ed-eyebrow">to close</span>
+                </span>
+                <button type="button" onClick={onClose} aria-label="Close viewer" className="ed-btn ed-btn-icon h-8 w-8 border-border">
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close"
-                className="rounded-full border border-border p-1.5 text-foreground hover:border-accent"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
             </div>
 
-            {isPending(entry) && <PendingBadge className="mt-3" />}
-            <p className="mt-3 text-sm text-foreground/80">{entry.description}</p>
+            <div className="overflow-y-auto overscroll-contain px-5 pb-8 pt-7 sm:px-9 sm:pt-9">
+              <h2 id="evidence-modal-heading" className="ed-display text-[clamp(1.75rem,1.4rem+1.6vw,2.5rem)] text-foreground">
+                {entry.title}
+              </h2>
+              {isPending(entry) && <PendingBadge className="mt-4" />}
+              <p id="evidence-modal-description" className="ed-prose mt-4 text-[1.0625rem] text-foreground/80">
+                {entry.description}
+              </p>
 
-            <div className="mt-5">{renderEvidenceBody(entry)}</div>
+              <div className="mt-8 border-t border-border pt-7">{renderEvidenceBody(entry)}</div>
+
+              {tags.length > 0 && (
+                <div className="mt-8 flex flex-wrap items-baseline gap-x-3 gap-y-2 border-t border-border pt-5">
+                  <span className="ed-eyebrow">Filed under</span>
+                  <ul className="flex flex-wrap gap-1">
+                    {tags.map((tag) => (
+                      <li key={tag} className="ed-tag">
+                        {tag}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           </motion.div>
         </motion.div>
       )}
@@ -111,7 +189,7 @@ function renderEvidenceBody(entry: VaultEntry) {
         <SafeLink
           href={entry.url}
           allowedProtocols={["https:", "mailto:", "tel:"]}
-          className="inline-block rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground"
+          className="ed-btn ed-btn-primary"
         >
           Visit link
         </SafeLink>
@@ -121,6 +199,7 @@ function renderEvidenceBody(entry: VaultEntry) {
         <RoleDetails
           label={entry.company}
           dateRange={formatEntryDateRange(entry)}
+          pending={isPending(entry)}
           achievements={entry.achievements}
           url={entry.companyUrl}
         />
@@ -130,6 +209,7 @@ function renderEvidenceBody(entry: VaultEntry) {
         <RoleDetails
           label={entry.organization}
           dateRange={formatEntryDateRange(entry)}
+          pending={isPending(entry)}
           achievements={entry.achievements}
           url={entry.organizationUrl}
         />
@@ -139,6 +219,7 @@ function renderEvidenceBody(entry: VaultEntry) {
         <RoleDetails
           label={entry.institution}
           dateRange={formatEntryDateRange(entry)}
+          pending={isPending(entry)}
           achievements={entry.achievements}
           url={entry.institutionUrl}
         />
@@ -148,6 +229,7 @@ function renderEvidenceBody(entry: VaultEntry) {
         <RoleDetails
           label={entry.issuer}
           dateRange={formatEntryDate(entry)}
+          pending={isPending(entry)}
           url={entry.credentialUrl ?? entry.certificateFileUrl}
         />
       );
@@ -167,13 +249,12 @@ function PdfEmbed({ fileUrl, pending }: { readonly fileUrl: string; readonly pen
   }
   return (
     <div>
-      <iframe src={fileUrl} title="Document preview" className="h-[60vh] w-full rounded-md border border-border bg-surface" />
-      <div className="mt-3">
-        <SafeLink
-          href={fileUrl}
-          download
-          className="inline-block rounded-full border border-border px-4 py-2 text-sm font-medium text-foreground hover:border-accent"
-        >
+      <div className="ed-panel p-1.5">
+        <iframe src={fileUrl} title="Document preview" className="h-[62vh] w-full rounded-[1px] bg-surface" />
+      </div>
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <span className="ed-meta truncate">{fileUrl}</span>
+        <SafeLink href={fileUrl} download className="ed-btn ed-btn-sm shrink-0">
           Download
         </SafeLink>
       </div>
@@ -186,7 +267,7 @@ function DownloadOnly({ fileUrl, label, pending }: { readonly fileUrl: string; r
     return <PendingFilePreview path={fileUrl} />;
   }
   return (
-    <SafeLink href={fileUrl} download className="inline-block rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
+    <SafeLink href={fileUrl} download className="ed-btn ed-btn-primary">
       {label}
     </SafeLink>
   );
@@ -194,10 +275,13 @@ function DownloadOnly({ fileUrl, label, pending }: { readonly fileUrl: string; r
 
 function PendingFilePreview({ path }: { readonly path: string }) {
   return (
-    <div className="rounded-md border border-dashed border-border bg-surface p-4 text-sm text-foreground/70">
-      <p>Document pending verification — once the real file is added at</p>
-      <p className="mt-1 font-mono text-xs text-foreground/60">{path}</p>
-      <p className="mt-1">it will preview and download here.</p>
+    <div className="border border-dashed border-rule px-6 py-10 text-center">
+      <p className="ed-eyebrow">Awaiting source document</p>
+      <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted">
+        This record is pending verification. Once the real file is added at
+      </p>
+      <p className="mt-2 font-mono text-xs text-foreground">{path}</p>
+      <p className="mt-2 text-sm text-muted">it will preview and download here.</p>
     </div>
   );
 }
@@ -207,13 +291,13 @@ function VideoEmbed({ entry }: { readonly entry: Extract<VaultEntry, { kind: "vi
 
   if (embedUrl) {
     return (
-      <div className="aspect-video overflow-hidden rounded-md border border-border">
+      <div className="ed-panel aspect-video overflow-hidden p-1.5">
         <iframe
           src={embedUrl}
           title={entry.title}
           allow="encrypted-media; picture-in-picture"
           allowFullScreen
-          className="h-full w-full"
+          className="h-full w-full rounded-[1px]"
         />
       </div>
     );
@@ -221,20 +305,17 @@ function VideoEmbed({ entry }: { readonly entry: Extract<VaultEntry, { kind: "vi
 
   if (isPending(entry)) {
     return (
-      <div className="rounded-md border border-border bg-surface p-4 text-sm text-foreground/70">
-        Video pending verification — source not yet confirmed.
+      <div className="border border-dashed border-rule px-6 py-10 text-center text-sm text-muted">
+        Recording pending verification — source not yet confirmed.
       </div>
     );
   }
 
   return (
-    <div className="rounded-md border border-border bg-surface p-4 text-sm text-foreground/70">
-      <p>This video can&apos;t be embedded directly.</p>
-      <div className="mt-3">
-        <SafeLink
-          href={entry.url}
-          className="inline-block rounded-full border border-border px-4 py-2 text-sm font-medium text-foreground hover:border-accent"
-        >
+    <div className="ed-panel flex flex-wrap items-center justify-between gap-4 p-5 text-sm text-muted">
+      <p>This recording can&apos;t be embedded directly.</p>
+      <div>
+        <SafeLink href={entry.url} className="ed-btn ed-btn-sm">
           Watch externally
         </SafeLink>
       </div>
@@ -242,32 +323,51 @@ function VideoEmbed({ entry }: { readonly entry: Extract<VaultEntry, { kind: "vi
   );
 }
 
-function ProjectDetails({ entry }: { readonly entry: Extract<VaultEntry, { kind: "project" }> }) {
+/** A catalogue-record style metadata list: mono labels in a margin column, values beside them. */
+function RecordFields({ fields }: { readonly fields: readonly (readonly [string, ReactNode])[] }) {
+  const present = fields.filter(([, value]) => value !== undefined && value !== null && value !== "");
+  if (present.length === 0) {
+    return null;
+  }
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-foreground/70">
-          {entry.role} · {entry.status}
-        </p>
-        <p className="font-mono text-xs text-foreground/60">{formatEntryDateRange(entry)}</p>
-      </div>
-      {entry.techStack.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {entry.techStack.map((tech) => (
-            <span key={tech} className="rounded-full border border-border px-2 py-0.5 font-mono text-xs text-foreground/70">
-              {tech}
-            </span>
-          ))}
+    <dl className="ed-ledger border-y border-border">
+      {present.map(([label, value]) => (
+        <div key={label} className="grid gap-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6">
+          <dt className="ed-eyebrow pt-0.5">{label}</dt>
+          <dd className="text-[0.9375rem] text-foreground">{value}</dd>
         </div>
-      )}
+      ))}
+    </dl>
+  );
+}
+
+function ProjectDetails({ entry }: { readonly entry: Extract<VaultEntry, { kind: "project" }> }) {
+  const pending = isPending(entry);
+  return (
+    <div className="space-y-6">
+      <RecordFields
+        fields={[
+          ["Role", entry.role],
+          ["Status", <span key="status" className="capitalize">{entry.status}</span>],
+          ["Period", pending ? <PendingBadge key="period" /> : <span key="period" className="ed-meta text-foreground">{formatEntryDateRange(entry)}</span>],
+          [
+            "Built with",
+            entry.techStack.length > 0 ? (
+              <ul key="stack" className="flex flex-wrap gap-1">
+                {entry.techStack.map((tech) => (
+                  <li key={tech} className="ed-tag">
+                    {tech}
+                  </li>
+                ))}
+              </ul>
+            ) : undefined,
+          ],
+        ]}
+      />
       {entry.links.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {entry.links.map((link) => (
-            <SafeLink
-              key={link.url}
-              href={link.url}
-              className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:border-accent"
-            >
+            <SafeLink key={link.url} href={link.url} className="ed-btn ed-btn-sm">
               {link.label}
             </SafeLink>
           ))}
@@ -278,19 +378,20 @@ function ProjectDetails({ entry }: { readonly entry: Extract<VaultEntry, { kind:
 }
 
 function EventDetails({ entry }: { readonly entry: Extract<VaultEntry, { kind: "event" }> }) {
+  const pending = isPending(entry);
   return (
-    <div className="space-y-2 text-sm text-foreground/80">
-      <p>
-        {entry.role} · {entry.format}
-        {entry.location ? ` · ${entry.location}` : ""}
-      </p>
-      <p className="font-mono text-xs text-foreground/60">{formatEntryDateRange(entry)}</p>
+    <div className="space-y-6">
+      <RecordFields
+        fields={[
+          ["Role", entry.role],
+          ["Format", <span key="format" className="capitalize">{entry.format}</span>],
+          ["Location", entry.location],
+          ["Date", pending ? <PendingBadge key="date" /> : <span key="date" className="ed-meta text-foreground">{formatEntryDateRange(entry)}</span>],
+        ]}
+      />
       {entry.url && (
-        <SafeLink
-          href={entry.url}
-          className="inline-block rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:border-accent"
-        >
-          Event link
+        <SafeLink href={entry.url} className="ed-btn ed-btn-sm">
+          Event page
         </SafeLink>
       )}
     </div>
@@ -300,27 +401,35 @@ function EventDetails({ entry }: { readonly entry: Extract<VaultEntry, { kind: "
 interface RoleDetailsProps {
   readonly label: string;
   readonly dateRange: string;
+  readonly pending: boolean;
   readonly achievements?: readonly string[];
   readonly url?: string;
 }
 
-function RoleDetails({ label, dateRange, achievements, url }: RoleDetailsProps) {
+function RoleDetails({ label, dateRange, pending, achievements, url }: RoleDetailsProps) {
   return (
-    <div className="space-y-3 text-sm text-foreground/80">
-      <p className="font-medium text-foreground">{label}</p>
-      <p className="font-mono text-xs text-foreground/60">{dateRange}</p>
+    <div className="space-y-6">
+      <RecordFields
+        fields={[
+          ["Institution", label],
+          ["Period", pending ? <PendingBadge key="period" /> : <span key="period" className="ed-meta text-foreground">{dateRange}</span>],
+        ]}
+      />
       {achievements && achievements.length > 0 && (
-        <ul className="list-disc space-y-1 pl-5">
-          {achievements.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
+        <div>
+          <p className="ed-eyebrow">Notes</p>
+          <ol className="mt-3 space-y-2.5">
+            {achievements.map((item, position) => (
+              <li key={item} className="grid grid-cols-[2rem_minmax(0,1fr)] text-[0.9375rem] leading-relaxed text-foreground/85">
+                <span className="ed-num pt-1">{String(position + 1).padStart(2, "0")}</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
       {url && (
-        <SafeLink
-          href={url}
-          className="inline-block rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:border-accent"
-        >
+        <SafeLink href={url} className="ed-btn ed-btn-sm">
           Learn more
         </SafeLink>
       )}

@@ -1,4 +1,4 @@
-import { Calendar, FileBadge, FileText, Layers, Link as LinkIcon, Video as VideoIcon } from "lucide-react";
+import { ArrowUpRight, Calendar, FileBadge, FileText, Layers, Link as LinkIcon, Video as VideoIcon } from "lucide-react";
 import { isPending, type ExplorerEntry } from "@/lib/vaultQuery";
 import type { VaultEntry } from "@/types/vault";
 import { PendingBadge } from "./PendingBadge";
@@ -12,36 +12,58 @@ const KIND_ICON = {
   event: Calendar,
 } as const;
 
+const KIND_LABEL = {
+  cv: "Curriculum vitae",
+  project: "Project",
+  video: "Video",
+  pdf: "Document",
+  link: "Link",
+  event: "Event",
+} as const;
+
 interface VaultCardProps {
   readonly entry: ExplorerEntry;
   readonly onSelect: (entry: VaultEntry) => void;
+  /** 1-based catalogue number shown as "Nº 01"; omitted when not part of an indexed list. */
+  readonly position?: number;
 }
 
-export function VaultCard({ entry, onSelect }: VaultCardProps) {
+export function VaultCard({ entry, onSelect, position }: VaultCardProps) {
   const Icon = KIND_ICON[entry.kind];
+  const tags = entry.tags ?? [];
 
   return (
     <button
       type="button"
       onClick={() => onSelect(entry)}
-      className="flex h-full flex-col rounded-lg border border-border bg-surface p-4 text-left transition-colors hover:border-accent"
+      className="ed-card ed-card-interactive group flex h-full w-full flex-col p-5 text-left"
     >
-      <div className="flex items-center justify-between">
-        <Icon className="h-4 w-4 text-accent" aria-hidden="true" />
-        <span className="font-mono text-[11px] uppercase tracking-wide text-foreground/50">{entry.kind}</span>
-      </div>
-      <p className="mt-2 font-semibold text-foreground">{entry.title}</p>
-      <p className="mt-1 line-clamp-2 text-sm text-foreground/70">{entry.description}</p>
-      {(entry.tags ?? []).length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1">
-          {(entry.tags ?? []).slice(0, 3).map((tag) => (
-            <span key={tag} className="rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-foreground/60">
-              #{tag}
+      <span className="flex items-center justify-between gap-3 border-b border-border pb-3">
+        <span className="ed-eyebrow flex items-center gap-2">
+          <Icon className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+          {KIND_LABEL[entry.kind]}
+        </span>
+        {position !== undefined && <span className="ed-num">Nº {String(position).padStart(2, "0")}</span>}
+      </span>
+
+      <span className="mt-4 block font-serif text-[1.3125rem] leading-snug text-foreground text-balance">{entry.title}</span>
+      <span className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted">{entry.description}</span>
+
+      <span className="mt-auto flex items-end justify-between gap-3 pt-5">
+        <span className="flex min-w-0 flex-wrap gap-1">
+          {isPending(entry) && <PendingBadge />}
+          {tags.slice(0, 3).map((tag) => (
+            <span key={tag} className="ed-tag">
+              {tag}
             </span>
           ))}
-        </div>
-      )}
-      {isPending(entry) && <PendingBadge className="mt-3 self-start" />}
+          {tags.length > 3 && <span className="ed-tag">+{tags.length - 3}</span>}
+        </span>
+        <ArrowUpRight
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent"
+        />
+      </span>
     </button>
   );
 }

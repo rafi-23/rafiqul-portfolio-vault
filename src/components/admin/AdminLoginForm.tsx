@@ -40,13 +40,14 @@ export function AdminLoginForm() {
 
   return (
     <div className="flex min-h-screen items-center justify-center px-6">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-surface p-6">
-        <div>
-          <h1 className="text-lg font-semibold text-foreground">Admin access</h1>
-          <p className="mt-1 text-sm text-foreground/60">Enter the admin passcode to continue.</p>
+      <form onSubmit={handleSubmit} className="ed-panel w-full max-w-sm space-y-6 p-7 sm:p-8">
+        <div className="border-b border-border pb-5">
+          <p className="ed-eyebrow text-accent">Studio · Restricted</p>
+          <h1 className="mt-3 font-serif text-3xl leading-tight text-foreground">Admin access</h1>
+          <p className="mt-2 text-sm text-muted">Enter the admin passcode to continue.</p>
         </div>
         <div>
-          <label htmlFor="admin-passcode" className="sr-only">
+          <label htmlFor="admin-passcode" className="ed-label">
             Passcode
           </label>
           <input
@@ -56,18 +57,19 @@ export function AdminLoginForm() {
             onChange={(event) => setPasscode(event.target.value)}
             autoFocus
             autoComplete="off"
-            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+            aria-invalid={error ? true : undefined}
+            className="ed-input"
           />
         </div>
         {error && (
-          <p role="alert" className="text-sm text-accent">
+          <p role="alert" className="ed-error -mt-2">
             {error}
           </p>
         )}
         <button
           type="submit"
           disabled={submitting || passcode.length === 0}
-          className="w-full rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground disabled:opacity-60"
+          className="ed-btn ed-btn-primary w-full"
         >
           {submitting ? "Checking…" : "Enter"}
         </button>
