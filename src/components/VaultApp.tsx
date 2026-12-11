@@ -82,7 +82,7 @@ function VaultAppInner() {
   const coreRenderers: Record<CoreSectionId, () => ReactNode> = {
     hero: () => (
       <>
-        <Hero track={track} onTrackChange={setTrack} vaultAnchor={vaultAnchor} contactAnchor={contactAnchor} />
+        <Hero track={track} onTrackChange={setTrack} vaultAnchor={vaultAnchor} contactAnchor={contactAnchor} behindAnchor="tracks" />
         <ErrorBoundary label="Motion stage">
           <DualCharacterMotionStage track={track} onTrackChange={setTrack} />
         </ErrorBoundary>

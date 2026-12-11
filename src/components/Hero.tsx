@@ -3,36 +3,30 @@
 import { motion } from "framer-motion";
 import { ArrowUpRight, Quote, Star } from "lucide-react";
 import Image from "next/image";
+import { PR_TICKER, REEL_CHAPTERS, REEL_CUT_NAME, TECH_TICKER } from "@/data/reelCopy";
 import { isSafeUrl } from "@/security/urlGuard";
-import type { RoleTrack, TrackId } from "@/types/profile";
+import type { TrackId } from "@/types/profile";
 import { useProfileData } from "./ProfileDataContext";
 import { LiveDot, TrackBackdrop, TrackTicker } from "./TrackFx";
-import { TrackSwitcher } from "./TrackSwitcher";
 
 interface HeroProps {
   readonly track: TrackId;
   readonly onTrackChange: (next: TrackId) => void;
-  /** In-page anchors the CTA bar points at; omitted when that section isn't rendered. */
+  /** In-page anchors the CTAs point at; omitted when that section isn't rendered. */
   readonly vaultAnchor?: string;
   readonly contactAnchor?: string;
+  /** Anchor of the "Behind the Work" band (chapter #04). */
+  readonly behindAnchor?: string;
 }
 
 /** Same resolution base vaultSchema.ts uses to accept root-relative upload paths. */
 const ASSET_BASE_URL = "https://example.com";
+const EASE: readonly [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 const riseIn = {
   initial: { opacity: 0, y: 16 },
   animate: { opacity: 1, y: 0 },
 };
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 function RatingStars({ rating }: { readonly rating: number }) {
   const rounded = Math.round(rating);
@@ -42,25 +36,40 @@ function RatingStars({ rating }: { readonly rating: number }) {
         <Star
           key={position}
           aria-hidden="true"
-          className={`h-5 w-5 ${position < rounded ? "fill-brand text-brand" : "fill-transparent text-rule"}`}
+          className={`h-4 w-4 ${position < rounded ? "fill-track text-track" : "fill-transparent text-white/30"}`}
         />
       ))}
     </span>
   );
 }
 
+/** Head-and-shoulders silhouette shown when no portrait is configured. */
+function Silhouette() {
+  return (
+    <svg viewBox="0 0 200 240" aria-hidden="true" className="absolute inset-x-0 bottom-0 mx-auto h-[88%] w-auto">
+      <path
+        d="M100 28c-24 0-42 19-42 44 0 18 8 32 20 40-34 9-58 36-62 72-1 8-2 26-2 56h172c0-30-1-48-2-56-4-36-28-63-62-72 12-8 20-22 20-40 0-25-18-44-42-44z"
+        fill="#0b0b0b"
+      />
+    </svg>
+  );
+}
+
+const CHAPTER_BASE =
+  "block h-full w-full rounded-2xl border px-4 py-3 text-left transition-[background-color,border-color,color,transform] duration-300 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0";
+
 /**
- * Split-tone hero: ivory canvas, bold display name with an amber highlight,
- * the track switcher, and a portrait arch rising out of an amber
- * half-circle with a frosted CTA bar. Every visible string except the
- * section chrome comes from the resolved profile/hero settings (edited in
- * /admin → Profile); callouts with nothing configured don't render.
+ * Visual-reel hero, split composition: on the ivory side, the name, role
+ * and numbered chapter triggers (#01–#03 switch the track "cut", #04 jumps
+ * to the Behind the Work band); on the obsidian side, a backlit portrait
+ * frame with film-strip sprockets, callouts and the CTA bar. Copy comes
+ * from the resolved profile/hero settings and `src/data/reelCopy.ts`.
  */
-export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor }: HeroProps) {
+export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor, behindAnchor }: HeroProps) {
   const { data, index } = useProfileData();
   const { identity, hero } = data;
   const role = hero.role ?? identity.headline;
-  const activeTrack: RoleTrack | undefined = data.tracks.find((candidate) => candidate.id === track);
+  const activeChapter = REEL_CHAPTERS.find((chapter) => chapter.target === track) ?? REEL_CHAPTERS[0];
 
   const portraitUrl =
     hero.portraitUrl && isSafeUrl(hero.portraitUrl, { base: ASSET_BASE_URL }) ? hero.portraitUrl : undefined;
@@ -69,141 +78,164 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor }: HeroP
   // served as-is rather than widening images.remotePatterns to a wildcard.
   const portraitIsRemote = portraitUrl ? !portraitUrl.startsWith("/") : false;
 
-  // Fallback for the right callout when no milestone is configured: the
-  // largest real count from the vault for the active track.
   const fallbackMetric = [...index.getHeroMetrics(track)].sort((a, b) => b.value - a.value)[0];
-  const hasStat = Boolean(hero.statValue);
+  const showMetric = !hero.statValue && fallbackMetric !== undefined && fallbackMetric.value > 0;
   const hasRating = typeof hero.rating === "number";
   const leftText = hero.quote ?? identity.summary;
 
-  // Ticker copy is assembled from real data only (labels, live counts,
-  // featured titles) plus neutral process verbs — no invented metrics.
-  const techTrack = data.tracks.find((candidate) => candidate.id === "tech-product-data");
-  const prTrack = data.tracks.find((candidate) => candidate.id === "events-media-leadership");
+  // Ticker copy: the authored reel lines plus live counts and featured
+  // titles from the vault — nothing numeric is invented.
   const techCount = index.queryVaultEntries({ track: "tech-product-data" }).length;
   const prCount = index.queryVaultEntries({ track: "events-media-leadership" }).length;
-  const techTitles = index.getFeaturedEntries("tech-product-data", 3).map((entry) => `deploy → ${entry.title}`);
-  const prTitles = index.getFeaturedEntries("events-media-leadership", 3).map((entry) => `“${entry.title}”`);
   const techItems = [
-    `$ vault query --track=tech-product-data`,
-    `${techCount} record${techCount === 1 ? "" : "s"} indexed`,
-    `${techTrack?.label ?? "Tech, Product & Data"} :: online`,
-    ...techTitles,
-    "pipeline: build → test → ship",
-    "streaming evidence…",
+    ...TECH_TICKER,
+    `${techCount} record${techCount === 1 ? "" : "s"} in the Tech Cut`,
+    ...index.getFeaturedEntries("tech-product-data", 3).map((entry) => `▸ ${entry.title}`),
   ];
   const prItems = [
-    `On air · ${prTrack?.label ?? "Events, Media & Leadership"}`,
-    `${prCount} stor${prCount === 1 ? "y" : "ies"} in the press room`,
-    ...prTitles,
-    "stage · press · community",
-    "signal out → audiences in",
+    ...PR_TICKER,
+    `${prCount} record${prCount === 1 ? "" : "s"} in the PR & Stage Cut`,
+    ...index.getFeaturedEntries("events-media-leadership", 3).map((entry) => `“${entry.title}”`),
   ];
 
   return (
-    <section id="about" aria-labelledby="hero-heading" className="relative overflow-hidden pt-28 sm:pt-32">
-      {/* Track-reactive atmosphere (data streams / signal ripples). Decorative. */}
+    <section id="about" aria-labelledby="hero-heading" className="relative overflow-hidden pt-28 pb-6 sm:pt-32">
       <TrackBackdrop track={track} />
 
-      <div className="ed-shell relative">
-        <motion.div
-          variants={riseIn}
-          initial="initial"
-          animate="animate"
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="flex flex-col items-center text-center"
-        >
-          {hero.greeting && (
-            <p className="sc-pill-outline relative">
-              {hero.greeting}
-              <span aria-hidden="true" className="absolute -right-3 -top-3 text-lg text-track transition-colors duration-500">
-                ✦
-              </span>
+      <div className="ed-shell relative grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12">
+        {/* ---- Ivory side: copy + chapter triggers ---- */}
+        <motion.div variants={riseIn} initial="initial" animate="animate" transition={{ duration: 0.5, ease: EASE }}>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            {hero.greeting && (
+              <p className="sc-pill-outline relative">
+                {hero.greeting}
+                <span aria-hidden="true" className="absolute -right-3 -top-3 text-lg text-track transition-colors duration-500">
+                  ✦
+                </span>
+              </p>
+            )}
+            <p className="ed-eyebrow inline-flex items-center gap-2">
+              <LiveDot />
+              Visual reel · {REEL_CUT_NAME[track]}
             </p>
-          )}
+          </div>
 
-          <h1
-            id="hero-heading"
-            className="ed-display mt-6 max-w-5xl text-[clamp(2.6rem,1.2rem+6vw,6rem)] text-foreground"
-          >
+          <h1 id="hero-heading" className="ed-display mt-6 text-[clamp(2.6rem,1.1rem+5vw,5.25rem)] text-foreground">
             I&apos;m{" "}
             <span className="bg-gradient-to-r from-brand-display via-brand-display to-track-ink bg-clip-text text-transparent">
               {identity.name},
             </span>
           </h1>
-          <p className="mt-4 max-w-3xl text-[clamp(1.15rem,0.95rem+0.9vw,1.75rem)] font-semibold leading-snug tracking-tight text-foreground/85 text-balance">
+          <p className="mt-4 max-w-xl text-[clamp(1.1rem,0.95rem+0.7vw,1.5rem)] font-semibold leading-snug tracking-tight text-foreground/85 text-balance">
             {role}
           </p>
 
-          <div className="mt-8 max-w-full">
-            <TrackSwitcher tracks={data.tracks} value={track} onChange={onTrackChange} />
-          </div>
-          <p className="mt-4 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted" aria-live="polite">
-            <LiveDot />
+          <nav aria-label="Reel chapters" className="mt-8">
+            <ol className="grid gap-2 sm:grid-cols-2">
+              {REEL_CHAPTERS.map((chapter) => {
+                const isActive = chapter.target === track;
+                const tone = isActive
+                  ? "border-track bg-track text-brand-foreground shadow-[0_14px_30px_-18px_var(--track-accent)]"
+                  : "border-border bg-surface-raised/80 text-foreground hover:border-track";
+                const body = (
+                  <>
+                    <span className={`font-mono text-xs ${isActive ? "text-brand-foreground" : "text-track-ink"}`}>
+                      {chapter.number}
+                    </span>
+                    <span className="mt-1 block text-base font-bold tracking-tight">{chapter.title}</span>
+                  </>
+                );
+                const target = chapter.target;
+                if (target === "behind") {
+                  return behindAnchor ? (
+                    <li key={chapter.number}>
+                      <a href={`#${behindAnchor}`} className={`${CHAPTER_BASE} ${tone}`}>
+                        {body}
+                      </a>
+                    </li>
+                  ) : null;
+                }
+                return (
+                  <li key={chapter.number}>
+                    <button
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => onTrackChange(target)}
+                      className={`${CHAPTER_BASE} ${tone}`}
+                    >
+                      {body}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+          <p className="mt-4 text-sm text-muted" aria-live="polite">
             <span className="font-semibold text-track-ink">
-              {track === "all" ? "Both tracks live" : `${activeTrack?.label ?? "Track"} lens`}
-            </span>
-            <span>
-              —{" "}
-              {track === "all"
-                ? "switch tracks to change the whole page's atmosphere."
-                : (activeTrack?.description ?? "")}
-            </span>
+              {activeChapter.number} {activeChapter.title}
+            </span>{" "}
+            — {activeChapter.logline}
           </p>
-          <div className="mt-5 flex w-full justify-center">
+
+          <div className="mt-6">
             <TrackTicker track={track} techItems={techItems} prItems={prItems} />
           </div>
         </motion.div>
 
-        <div className="mt-10 grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-6">
-          {/* Left callout: quote / summary */}
-          <motion.aside
-            aria-label="Introduction"
-            variants={riseIn}
-            initial="initial"
-            animate="animate"
-            transition={{ duration: 0.5, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="order-2 max-w-sm self-center lg:order-1"
-          >
-            <Quote aria-hidden="true" className="h-8 w-8 fill-foreground/80 text-foreground/80" />
-            <p className="mt-3 line-clamp-6 text-[0.975rem] font-medium leading-relaxed text-foreground/75">{leftText}</p>
-            {identity.location && <p className="ed-eyebrow mt-4">Based in {identity.location}</p>}
-          </motion.aside>
+        {/* ---- Obsidian side: backlit portrait frame ---- */}
+        <motion.div
+          variants={riseIn}
+          initial="initial"
+          animate="animate"
+          transition={{ duration: 0.6, delay: 0.1, ease: EASE }}
+          className="sc-obsidian relative isolate mx-auto w-full max-w-[540px] overflow-hidden rounded-[36px] border border-white/10 shadow-[0_40px_80px_-40px_rgb(0_0_0/0.7)]"
+        >
+          {/* Film-strip sprockets */}
+          {(["left-2.5", "right-2.5"] as const).map((side) => (
+            <div key={side} aria-hidden="true" className={`absolute inset-y-6 ${side} z-20 flex flex-col justify-between`}>
+              {Array.from({ length: 11 }, (_, i) => (
+                <span key={i} className="block h-2.5 w-2 rounded-[3px] bg-white/15" />
+              ))}
+            </div>
+          ))}
 
-          {/* Centerpiece portrait */}
-          <motion.div
-            variants={riseIn}
-            initial="initial"
-            animate="animate"
-            transition={{ duration: 0.6, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-            className="relative order-1 mx-auto h-[400px] w-full max-w-[560px] sm:h-[480px] lg:order-2"
-          >
+          <div className="flex items-center justify-between px-8 pt-6 font-mono text-[0.6875rem] tracking-[0.12em] text-white/60 uppercase">
+            <span className="flex items-center gap-2">
+              <span aria-hidden="true" className="trk-live-dot h-2 w-2 rounded-full bg-[#f0532d]" />
+              Rec · {REEL_CUT_NAME[track]}
+            </span>
+            <span>{activeChapter.number}</span>
+          </div>
+
+          <div className="relative mx-8 mt-4 aspect-[4/5] overflow-hidden rounded-t-[999px] rounded-b-[24px]">
+            {/* Backlight: ember sun + rim glow, tinted by the active cut */}
+            <div aria-hidden="true" className="absolute inset-0 bg-[#0b0b0b]" />
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 mx-auto aspect-[2/1] w-full rounded-t-full bg-gradient-to-br from-brand-soft via-brand to-track transition-colors duration-700"
+              className="absolute left-1/2 top-[18%] h-[78%] w-[118%] -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_50%_45%,var(--track-accent)_0%,var(--track-accent-2)_32%,transparent_68%)] opacity-90"
             />
-            <div className="absolute bottom-0 left-1/2 h-[92%] w-[58%] -translate-x-1/2 overflow-hidden rounded-t-full border-[6px] border-b-0 border-background bg-obsidian shadow-2xl">
-              {portraitUrl ? (
-                <Image
-                  src={portraitUrl}
-                  alt={`Portrait of ${identity.name}`}
-                  fill
-                  priority
-                  sizes="(min-width: 1024px) 330px, 58vw"
-                  unoptimized={portraitIsRemote}
-                  className="object-cover object-top"
-                />
-              ) : (
-                <div className="sc-mesh flex h-full w-full items-center justify-center">
-                  <span aria-hidden="true" className="bg-gradient-to-br from-brand to-track bg-clip-text text-[7rem] font-bold tracking-tighter text-transparent">
-                    {initials(identity.name)}
-                  </span>
-                </div>
-              )}
-            </div>
+            <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/80 to-transparent" />
+            {portraitUrl ? (
+              <Image
+                src={portraitUrl}
+                alt={`Portrait of ${identity.name}`}
+                fill
+                priority
+                sizes="(min-width: 1024px) 470px, 90vw"
+                unoptimized={portraitIsRemote}
+                className="object-cover object-top contrast-110"
+              />
+            ) : (
+              <Silhouette />
+            )}
+            {/* Rim light over the portrait edge */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_60px_-10px_var(--track-accent)]"
+            />
 
             {(vaultAnchor || contactAnchor) && (
-              <div className="sc-glass-light absolute bottom-5 left-1/2 flex -translate-x-1/2 bg-white/75 items-center gap-1 rounded-full p-1.5 shadow-lg">
+              <div className="sc-glass-light absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/75 p-1.5 shadow-lg">
                 {vaultAnchor && (
                   <a
                     href={`#${vaultAnchor}`}
@@ -223,43 +255,43 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor }: HeroP
                 )}
               </div>
             )}
-          </motion.div>
+          </div>
 
-          {/* Right callout: rating + milestone */}
-          <motion.aside
-            aria-label="Highlights"
-            variants={riseIn}
-            initial="initial"
-            animate="animate"
-            transition={{ duration: 0.5, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="order-3 self-center lg:justify-self-end lg:text-right"
-          >
-            {hasRating && hero.rating !== undefined && (
-              <div className="flex flex-col gap-2 lg:items-end">
-                <RatingStars rating={hero.rating} />
-                {hero.ratingLabel && <p className="text-sm font-medium text-muted">{hero.ratingLabel}</p>}
-              </div>
+          {/* Callouts: quote / rating / milestone — only what's configured renders */}
+          <div className="grid gap-3 p-6 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <aside aria-label="Introduction" className={`sc-glass rounded-2xl p-4 ${hasRating || hero.statValue || showMetric ? "" : "sm:col-span-2"}`}>
+              <Quote aria-hidden="true" className="h-5 w-5 fill-track text-track" />
+              <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-white/75">{leftText}</p>
+              {identity.location && (
+                <p className="mt-2 font-mono text-[0.625rem] tracking-[0.12em] text-white/45 uppercase">Based in {identity.location}</p>
+              )}
+            </aside>
+            {(hasRating || hero.statValue || showMetric) && (
+              <aside aria-label="Highlights" className="sc-glass flex flex-col justify-center gap-3 rounded-2xl p-4">
+                {hasRating && hero.rating !== undefined && (
+                  <div>
+                    <RatingStars rating={hero.rating} />
+                    {hero.ratingLabel && <p className="mt-1 text-xs text-white/60">{hero.ratingLabel}</p>}
+                  </div>
+                )}
+                {hero.statValue ? (
+                  <div>
+                    <p className="text-3xl font-bold leading-none tracking-tight text-white">{hero.statValue}</p>
+                    {hero.statLabel && <p className="mt-1 text-xs text-white/60">{hero.statLabel}</p>}
+                  </div>
+                ) : (
+                  showMetric &&
+                  fallbackMetric && (
+                    <div>
+                      <p className="text-3xl font-bold leading-none tracking-tight text-white tabular-nums">{fallbackMetric.value}</p>
+                      <p className="mt-1 text-xs text-white/60">{fallbackMetric.label}</p>
+                    </div>
+                  )
+                )}
+              </aside>
             )}
-            {hasStat ? (
-              <div className={hasRating ? "mt-6" : ""}>
-                <p className="text-[clamp(2.5rem,2rem+1.5vw,3.5rem)] font-bold leading-none tracking-tight text-foreground">
-                  {hero.statValue}
-                </p>
-                {hero.statLabel && <p className="mt-2 text-sm font-medium text-muted">{hero.statLabel}</p>}
-              </div>
-            ) : (
-              fallbackMetric &&
-              fallbackMetric.value > 0 && (
-                <div className={hasRating ? "mt-6" : ""}>
-                  <p className="text-[clamp(2.5rem,2rem+1.5vw,3.5rem)] font-bold leading-none tracking-tight text-foreground tabular-nums">
-                    {fallbackMetric.value}
-                  </p>
-                  <p className="mt-2 text-sm font-medium text-muted">{fallbackMetric.label}</p>
-                </div>
-              )
-            )}
-          </motion.aside>
-        </div>
+          </div>
+        </motion.div>
       </div>
     </section>
   );

@@ -60,12 +60,15 @@ export function ShowcaseBand({ track, onTrackChange, onSelectEntry, vaultAnchor 
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white/80">
               <LiveDot className="h-1.5 w-1.5" />
-              Tracks &amp; pillars
+              #04 · Behind the Work
             </p>
             <h2 id="showcase-heading" className="mt-5 text-[clamp(2rem,1.4rem+2.4vw,3.5rem)] font-bold leading-[1.05] tracking-tight text-white">
-              Two tracks,{" "}
-              <span className="bg-gradient-to-r from-brand via-track to-track-2 bg-clip-text text-transparent">one body of work.</span>
+              Behind the{" "}
+              <span className="bg-gradient-to-r from-brand via-track to-track-2 bg-clip-text text-transparent">Work.</span>
             </h2>
+            <p className="mt-4 max-w-xl text-[0.975rem] leading-relaxed text-white/65">
+              Two cuts of one body of work — each pillar opens its records in the vault below.
+            </p>
           </div>
           {vaultAnchor && (
             <a

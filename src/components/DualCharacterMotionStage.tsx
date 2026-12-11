@@ -1,6 +1,7 @@
 "use client";
 
 import { Code2, Megaphone } from "lucide-react";
+import { PR_TICKER, STAGE_COPY, TECH_TICKER } from "@/data/reelCopy";
 import { useId, type CSSProperties } from "react";
 import type { RoleTrack, TrackId } from "@/types/profile";
 import { CurtainToggle } from "./BackgroundCurtain";
@@ -27,7 +28,7 @@ function d(seconds: number): CSSProperties {
 function TechCoderScene() {
   const clipId = `stg-screen-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const codeLines = [70, 46, 92, 58, 34, 80, 64, 50];
-  const chips = ["✓ tests", "QA pass", "200 OK", "deploy ✓"];
+  const chips = STAGE_COPY.tech.chips;
   return (
     <svg viewBox="0 0 360 260" className="h-auto w-full" fill="none">
       <defs>
@@ -46,7 +47,7 @@ function TechCoderScene() {
         strokeLinejoin="round"
       />
       <text x="18" y="60" fontSize="8" fontFamily="monospace" fill="rgb(255 255 255 / 0.55)">
-        telemetry ▸ live
+        n8n · telemetry ▸ live
       </text>
       {chips.map((chip, i) => (
         <g key={chip} className="stg-key" style={d(i * 0.3)}>
@@ -117,10 +118,11 @@ function TechCoderScene() {
 }
 
 function PrBroadcasterScene() {
+  const [press, summit, reel] = STAGE_COPY.pr.relays;
   const relays: ReadonlyArray<{ readonly x: number; readonly y: number; readonly label: string }> = [
-    { x: 300, y: 54, label: "TV" },
-    { x: 326, y: 132, label: "PRESS" },
-    { x: 292, y: 206, label: "PEOPLE" },
+    { x: 300, y: 54, label: press },
+    { x: 326, y: 132, label: summit },
+    { x: 292, y: 206, label: reel },
   ];
   const mouth = { x: 214, y: 104 };
   return (
@@ -191,52 +193,72 @@ interface PanelProps {
   readonly onTrackChange: (next: TrackId) => void;
 }
 
+function DeskTicker({ items, paused }: { readonly items: readonly string[]; readonly paused: boolean }) {
+  const doubled = [...items, ...items];
+  return (
+    <div
+      aria-hidden="true"
+      className={`overflow-hidden border-t border-white/10 bg-black/40 py-2 font-mono ${paused ? "trk-paused opacity-60" : ""} text-[0.6875rem] [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]`}
+    >
+      <ul className="trk-marquee gap-6 pr-6">
+        {doubled.map((item, i) => (
+          <li key={`${item}-${i}`} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-white/70">
+            <span className="text-track">▸</span>
+            {item}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function StagePanel({ trackInfo, trackId, activeTrack, onTrackChange }: PanelProps) {
   const isTech = trackId === "tech-product-data";
+  const copy = isTech ? STAGE_COPY.tech : STAGE_COPY.pr;
   const focused = activeTrack === trackId;
   const running = focused || activeTrack === "all";
-  const label = trackInfo?.label ?? (isTech ? "Tech, Product & Data" : "Events, Media & Leadership");
+  const trackLabel = trackInfo?.label ?? (isTech ? "Tech, Product & Data" : "Events, Media & Leadership");
   const Icon = isTech ? Code2 : Megaphone;
 
   return (
     <figure
       data-track={trackId}
-      className={`relative flex flex-col overflow-hidden rounded-[28px] border bg-[#141414] text-white transition-[opacity,transform,border-color,box-shadow] duration-500 ${
-        focused
-          ? "border-track/80 shadow-[0_30px_70px_-35px_var(--track-accent)] md:scale-[1.02]"
-          : "border-white/10"
+      className={`relative flex flex-col overflow-hidden rounded-[28px] border bg-[#141414] text-white transition-[transform,border-color,box-shadow] duration-500 ${
+        focused ? "border-track/80 shadow-[0_30px_70px_-35px_var(--track-accent)] md:scale-[1.02]" : "border-white/10"
       }`}
     >
       <div aria-hidden="true" className="sc-mesh pointer-events-none absolute inset-0 opacity-60" />
-      <div
-        aria-hidden="true"
-        className={`relative px-4 pt-4 transition-[opacity,filter] duration-500 ${running ? "" : "trk-paused opacity-45 grayscale-[60%]"}`}
+      {/* The whole scene is the control: clicking the desk focuses its track (click again for the full reel). */}
+      <button
+        type="button"
+        aria-pressed={focused}
+        aria-label={focused ? `${copy.name} in focus — show the full reel` : `Focus the ${copy.name} (${trackLabel})`}
+        onClick={() => onTrackChange(focused ? "all" : trackId)}
+        className="group relative block w-full cursor-pointer rounded-t-[28px] px-4 pt-4 text-left focus-visible:outline-offset-[-4px]"
       >
-        {isTech ? <TechCoderScene /> : <PrBroadcasterScene />}
-      </div>
-      <figcaption className={`relative flex ${running ? "" : "[&_p]:opacity-70"} flex-wrap items-end justify-between gap-3 border-t border-white/10 p-5`}>
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-track uppercase">
-            <Icon className="h-4 w-4" aria-hidden="true" />
-            {isTech ? "Coding · QA automation · Telemetry" : "Broadcast · Outreach · Media relays"}
-          </p>
-          <p className="mt-1.5 text-lg font-bold tracking-tight">{label}</p>
-          <p className="mt-0.5 text-sm text-white/60">
-            {isTech
-              ? "Building, testing and measuring — the product & data side of the work."
-              : "Stages, stories and stakeholders — the events & communications side of the work."}
-          </p>
-        </div>
-        <button
-          type="button"
-          aria-pressed={focused}
-          onClick={() => onTrackChange(focused ? "all" : trackId)}
-          className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold transition-colors ${
-            focused ? "bg-track text-brand-foreground" : "border border-white/20 text-white hover:border-track hover:text-track"
+        <span
+          className={`block transition-[opacity,filter,transform] duration-500 group-hover:scale-[1.01] motion-reduce:group-hover:scale-100 ${
+            running ? "" : "trk-paused opacity-45 grayscale-[60%] group-hover:opacity-70"
           }`}
         >
-          {focused ? "In focus ✓" : "Focus this track"}
-        </button>
+          {isTech ? <TechCoderScene /> : <PrBroadcasterScene />}
+        </span>
+        <span
+          className={`absolute right-4 top-4 rounded-full px-3 py-1 text-xs font-bold ${
+            focused ? "bg-track text-brand-foreground" : "border border-white/20 bg-black/50 text-white/80"
+          }`}
+        >
+          {focused ? "In focus ✓" : running ? "Live — click to focus" : "Click to focus"}
+        </span>
+      </button>
+      <DeskTicker items={isTech ? TECH_TICKER : PR_TICKER} paused={!running} />
+      <figcaption className={`relative border-t border-white/10 p-5 ${running ? "" : "[&_p]:opacity-70"}`}>
+        <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-track uppercase">
+          <Icon className="h-4 w-4" aria-hidden="true" />
+          {copy.name} · {copy.channels}
+        </p>
+        <p className="mt-1.5 text-lg font-bold tracking-tight">{trackLabel}</p>
+        <p className="mt-0.5 text-sm text-white/60">{copy.blurb}</p>
       </figcaption>
     </figure>
   );
@@ -269,7 +291,7 @@ export function DualCharacterMotionStage({ track, onTrackChange }: DualCharacter
               {focusLabel}
             </p>
             <h2 id="stage-heading" className="mt-2 text-[clamp(1.75rem,1.3rem+1.6vw,2.5rem)] font-bold leading-tight tracking-tight">
-              The live stage
+              Tech Desk &amp; PR Stage, live
             </h2>
           </div>
           <CurtainToggle />

@@ -3,6 +3,9 @@
 import { Sparkles, Waves } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
+/** Number of fabric folds across the viewport. */
+const CURTAIN_COLUMNS = 14;
+
 export type CurtainIntensity = "vivid" | "calm";
 
 const CURTAIN_STORAGE_KEY = "curtain-intensity";
@@ -57,11 +60,11 @@ interface CurtainToggleProps {
   readonly variant?: "pill" | "dark";
 }
 
-/** Switches between "Vivid Curtain" and "Calm Curtain". State lives in aria-pressed (pressed = vivid). */
+/** Switches between "Vivid Curtain" and "Calm Glow". State lives in aria-pressed (pressed = vivid). */
 export function CurtainToggle({ variant = "pill" }: CurtainToggleProps) {
   const [intensity, toggle] = useCurtainIntensity();
   const vivid = intensity === "vivid";
-  const label = vivid ? "Vivid Curtain" : "Calm Curtain";
+  const label = vivid ? "Vivid Curtain" : "Calm Glow";
   const Icon = vivid ? Sparkles : Waves;
 
   if (variant === "dark") {
@@ -88,7 +91,7 @@ export function CurtainToggle({ variant = "pill" }: CurtainToggleProps) {
     >
       <Icon className="h-4 w-4 text-track-ink" aria-hidden="true" />
       {label}
-      <span className="sr-only">(activate to switch to {vivid ? "Calm" : "Vivid"} Curtain)</span>
+      <span className="sr-only">(activate to switch to {vivid ? "Calm Glow" : "Vivid Curtain"})</span>
     </button>
   );
 }
@@ -101,7 +104,11 @@ export function CurtainToggle({ variant = "pill" }: CurtainToggleProps) {
 export function BackgroundCurtain() {
   return (
     <div aria-hidden="true" className="curtain-layer pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <div className="curtain-pleats absolute" />
+      <div className="curtain-cols absolute">
+        {Array.from({ length: CURTAIN_COLUMNS }, (_, i) => (
+          <span key={i} className="curtain-col block" style={{ animationDelay: `calc(${i} * var(--fold-dur) / -6)` }} />
+        ))}
+      </div>
       <div className="curtain-sheen absolute inset-0" />
       <div className="curtain-orb curtain-orb-a absolute h-[46vmax] w-[46vmax]">
         <span className="block h-full w-full rounded-full bg-track/25 blur-[90px]" />

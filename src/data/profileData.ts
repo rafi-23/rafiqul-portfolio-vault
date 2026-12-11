@@ -79,12 +79,12 @@ const rawProfileData: ProfileData = {
     {
       id: "tech-product-data",
       label: "Tech, Product & Data",
-      description: "Software, QA, data analytics, and product work.",
+      description: "Playwright test automation, QA, n8n workflow automation, and data/product work.",
     },
     {
       id: "events-media-leadership",
       label: "Events, Media & Leadership",
-      description: "Event production, brand activation, media, and community leadership.",
+      description: "PUNAB event and press coordination, brand activation, community leadership, and video editing for Airloom.",
     },
   ],
   // Curated "lens" profiles onto specific CV/video vault entries — add

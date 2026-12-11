@@ -95,13 +95,15 @@
 @property --track-accent-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #feb273;
+  initial-value: #f0532d;
 }
 
 :root,
 [data-track="all"] {
+  /* Full Reel: burnt orange + ember red. Ember (#f0532d) is fill/glow
+     only; with obsidian ink on top it's 5.1:1. */
   --track-accent: #fd853a;
-  --track-accent-2: #c084fc;
+  --track-accent-2: #f0532d;
   --track-ink-light: #b84e17;
   --track-ink-dark: #fd853a;
 }
@@ -744,24 +746,61 @@ input[type="radio"] {
   opacity: 1;
   transition: opacity 600ms ease-out;
 }
+/* "Calm Glow": the folds fade back and only the soft glow remains. */
 [data-curtain="calm"] .curtain-layer {
-  opacity: 0.45;
+  opacity: 0.5;
+}
+[data-curtain="calm"] .curtain-cols {
+  opacity: 0.4;
 }
 
-.curtain-pleats {
-  inset: -4% -6%;
-  background-image:
-    repeating-linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--track-accent) 9%, transparent) 0,
-      color-mix(in srgb, var(--track-accent-2) 4%, transparent) 36px,
-      rgb(0 0 0 / 0.035) 58px,
-      color-mix(in srgb, var(--track-accent) 9%, transparent) 96px
-    ),
-    linear-gradient(to bottom, color-mix(in srgb, var(--track-accent) 16%, transparent), transparent 38%);
-  transform-origin: top center;
-  animation: curtain-sway 14s ease-in-out infinite alternate;
+/* Multi-column curtain: each column is one fabric fold (lit centre,
+   shaded edges) that breathes on its own phase, so a wave rolls across
+   the screen. `--fold-dur` sets the motion feel per track: quick and
+   clipped for the Tech Cut, slow and broad for PR & Stage. */
+[data-track="all"],
+:root {
+  --fold-dur: 7s;
+  --fold-amp: 1.5%;
 }
+[data-track="tech-product-data"] {
+  --fold-dur: 3.2s;
+  --fold-amp: 0.8%;
+}
+[data-track="events-media-leadership"] {
+  --fold-dur: 10s;
+  --fold-amp: 2.4%;
+}
+.curtain-cols {
+  inset: -3% -2%;
+  display: flex;
+}
+.curtain-col {
+  flex: 1 1 0;
+  height: 100%;
+  background-image:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.05) 0%,
+      color-mix(in srgb, var(--track-accent) 13%, transparent) 30%,
+      color-mix(in srgb, var(--track-accent-2) 7%, rgb(255 255 255 / 0.08)) 52%,
+      color-mix(in srgb, var(--track-accent) 11%, transparent) 72%,
+      rgb(0 0 0 / 0.06) 100%
+    ),
+    linear-gradient(to bottom, color-mix(in srgb, var(--track-accent) 18%, transparent), transparent 45%);
+  transform-origin: top center;
+  /* Per-column phase offset is set inline (animation-delay). */
+  animation: curtain-fold var(--fold-dur) ease-in-out infinite alternate;
+}
+@keyframes curtain-fold {
+  from {
+    transform: scaleX(0.9) translateY(calc(var(--fold-amp) * -1));
+  }
+  to {
+    transform: scaleX(1.1) translateY(var(--fold-amp));
+  }
+}
+
 .curtain-sheen {
   background: linear-gradient(
     100deg,
@@ -792,15 +831,10 @@ input[type="radio"] {
 [data-track="events-media-leadership"] .curtain-orb-b { left: 52%; top: 48%; }
 [data-track="events-media-leadership"] .curtain-orb-c { left: 72%; top: 80%; }
 
-[data-curtain="calm"] .curtain-pleats { animation-duration: 36s; }
+[data-curtain="calm"] .curtain-col { animation-duration: calc(var(--fold-dur) * 2.6); }
 [data-curtain="calm"] .curtain-sheen { animation-duration: 30s; }
 [data-curtain="calm"] .curtain-orb > span { animation-duration: 40s; }
 
-@keyframes curtain-sway {
-  0% { transform: skewX(-1.6deg) scaleX(1.01); }
-  50% { transform: skewX(0.6deg) scaleX(0.99); }
-  100% { transform: skewX(1.8deg) scaleX(1.02); }
-}
 @keyframes curtain-sheen {
   from { background-position: 150% 0; }
   to { background-position: -100% 0; }
@@ -899,7 +933,7 @@ input[type="radio"] {
     transition: none;
   }
   /* Curtain + stage: static poses, no sway/drift/typing/gestures. */
-  .curtain-pleats,
+  .curtain-col,
   .curtain-sheen,
   .curtain-orb > span,
   .stg-bob,
