@@ -5,7 +5,7 @@ import { Check, ExternalLink, Link2, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { fadeVariants, modalContentVariants } from "@/lib/motion";
 import { buildProofUrl, getProofMeta } from "@/lib/proofMeta";
-import { formatEntryDate, formatEntryDateRange, isPending } from "@/lib/vaultQuery";
+import { formatEntryDate, formatEntryDateRange, hasResource, isPending } from "@/lib/vaultQuery";
 import { getSafeEmbedUrl } from "@/security/urlGuard";
 import type { VaultEntry } from "@/types/vault";
 import { PendingBadge } from "./PendingBadge";
@@ -261,7 +261,9 @@ function renderEvidenceBody(entry: VaultEntry) {
     case "event":
       return <EventDetails entry={entry} />;
     case "link":
-      return (
+      return !hasResource(entry.url) ? (
+        <PendingFilePreview path={entry.url} />
+      ) : (
         <SafeLink
           href={entry.url}
           allowedProtocols={["https:", "mailto:", "tel:"]}
@@ -320,7 +322,7 @@ function renderEvidenceBody(entry: VaultEntry) {
  * entry's `sourceStatus` should be cleared and it will render normally.
  */
 function PdfEmbed({ fileUrl, pending }: { readonly fileUrl: string; readonly pending: boolean }) {
-  if (pending) {
+  if (pending || !hasResource(fileUrl)) {
     return <PendingFilePreview path={fileUrl} />;
   }
   return (
@@ -339,7 +341,7 @@ function PdfEmbed({ fileUrl, pending }: { readonly fileUrl: string; readonly pen
 }
 
 function DownloadOnly({ fileUrl, label, pending }: { readonly fileUrl: string; readonly label: string; readonly pending: boolean }) {
-  if (pending) {
+  if (pending || !hasResource(fileUrl)) {
     return <PendingFilePreview path={fileUrl} />;
   }
   return (
@@ -350,6 +352,16 @@ function DownloadOnly({ fileUrl, label, pending }: { readonly fileUrl: string; r
 }
 
 function PendingFilePreview({ path }: { readonly path: string }) {
+  if (!hasResource(path)) {
+    return (
+      <div className="border border-dashed border-rule px-6 py-10 text-center">
+        <p className="ed-eyebrow">Proof not attached yet</p>
+        <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted">
+          The file or link for this record hasn&apos;t been added yet. It will open here once it&apos;s attached.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="border border-dashed border-rule px-6 py-10 text-center">
       <p className="ed-eyebrow">Awaiting source document</p>
@@ -379,7 +391,7 @@ function VideoEmbed({ entry }: { readonly entry: Extract<VaultEntry, { kind: "vi
     );
   }
 
-  if (isPending(entry)) {
+  if (isPending(entry) || !hasResource(entry.url)) {
     return (
       <div className="border border-dashed border-rule px-6 py-10 text-center text-sm text-muted">
         Recording pending verification — source not yet confirmed.

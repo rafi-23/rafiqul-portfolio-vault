@@ -1,6 +1,6 @@
 "use client";
 
-import { isPending } from "@/lib/vaultQuery";
+import { hasResource, isPending } from "@/lib/vaultQuery";
 import type { VaultEntry } from "@/types/vault";
 import { PendingBadge } from "./PendingBadge";
 import { useProfileData } from "./ProfileDataContext";
@@ -59,7 +59,7 @@ export function CVSection({ onSelectEntry }: CVSectionProps) {
                         Open
                       </button>
                     )}
-                    {cvEntry && cvEntry.kind === "cv" && !isPending(cvEntry) && (
+                    {cvEntry && cvEntry.kind === "cv" && !isPending(cvEntry) && hasResource(cvEntry.fileUrl) && (
                       <SafeLink href={cvEntry.fileUrl} download className="ed-btn ed-btn-primary ed-btn-sm">
                         Download
                       </SafeLink>

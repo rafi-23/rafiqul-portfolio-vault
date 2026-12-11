@@ -1,161 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import {
+  buildEntryFromDraft,
+  draftFromEntry,
+  DRAFT_KIND_LABEL,
+  emptyDraft,
+  type DraftKind,
+  type ItemDraft,
+} from "@/lib/adminItemDraft";
 import type { VaultEntry } from "@/types/vault";
 import { AdminFileUploadField } from "./AdminFileUploadField";
-
-type Kind = "cv" | "project" | "video" | "pdf" | "link" | "event";
-
-interface FormState {
-  kind: Kind;
-  title: string;
-  description: string;
-  tags: string;
-  trackTech: boolean;
-  trackEvents: boolean;
-  visibility: "public" | "unlisted" | "private";
-  featured: boolean;
-  date: string;
-  fileUrl: string;
-  format: "pdf" | "docx";
-  language: string;
-  version: string;
-  isPrimary: boolean;
-  pdfCategory: "certificate" | "report" | "whitepaper" | "transcript" | "reference" | "other";
-  linkCategory: "social" | "publication" | "press" | "portfolio" | "contact" | "other";
-  url: string;
-  provider: "youtube" | "vimeo" | "self-hosted";
-  videoId: string;
-  role: string;
-  status: "live" | "in-progress" | "archived" | "concept";
-  techStack: string;
-  eventName: string;
-  eventRole: "speaker" | "organizer" | "panelist" | "mentor" | "participant" | "attendee";
-  eventFormat: "in-person" | "virtual" | "hybrid";
-  location: string;
-}
-
-function emptyForm(): FormState {
-  const today = new Date().toISOString().slice(0, 10);
-  return {
-    kind: "project",
-    title: "",
-    description: "",
-    tags: "",
-    trackTech: true,
-    trackEvents: false,
-    visibility: "public",
-    featured: false,
-    date: today,
-    fileUrl: "",
-    format: "pdf",
-    language: "en",
-    version: today,
-    isPrimary: false,
-    pdfCategory: "other",
-    linkCategory: "other",
-    url: "",
-    provider: "youtube",
-    videoId: "",
-    role: "",
-    status: "concept",
-    techStack: "",
-    eventName: "",
-    eventRole: "attendee",
-    eventFormat: "in-person",
-    location: "",
-  };
-}
-
-function slugify(input: string): string {
-  return input.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "item";
-}
-
-function toList(input: string): string[] {
-  return input
-    .split(",")
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
-}
-
-/**
- * Builds the entry to save. When editing, the result is layered over the
- * existing entry (same kind only) so fields this form doesn't expose —
- * `order`, `sourceStatus`, `highlights`, extra project links, `endDate`,
- * the original `createdAt`, etc. — survive an edit instead of being
- * silently dropped. The server re-validates and strips anything foreign.
- */
-function formToEntry(form: FormState, existing?: VaultEntry): VaultEntry {
-  const built = buildEntryFromForm(form, existing);
-  return existing && existing.kind === built.kind ? ({ ...existing, ...built } as VaultEntry) : built;
-}
-
-function buildEntryFromForm(form: FormState, existing?: VaultEntry): VaultEntry {
-  const id = existing?.id ?? `${form.kind}-${slugify(form.title)}`;
-  const trackIds = [
-    ...(form.trackTech ? (["tech-product-data"] as const) : []),
-    ...(form.trackEvents ? (["events-media-leadership"] as const) : []),
-  ];
-  const base = {
-    id,
-    title: form.title,
-    description: form.description,
-    tags: toList(form.tags).length > 0 ? toList(form.tags) : undefined,
-    visibility: form.visibility,
-    featured: form.featured ? true : undefined,
-    trackIds: trackIds.length > 0 ? trackIds : (["tech-product-data"] as const),
-    createdAt: existing?.createdAt ?? form.date,
-    updatedAt: form.date,
-  };
-
-  switch (form.kind) {
-    case "cv":
-      return {
-        ...base,
-        kind: "cv",
-        format: form.format,
-        fileUrl: form.fileUrl,
-        language: form.language || "en",
-        version: form.version || form.date,
-        isPrimary: form.isPrimary,
-      };
-    case "pdf":
-      return { ...base, kind: "pdf", category: form.pdfCategory, fileUrl: form.fileUrl };
-    case "link":
-      return { ...base, kind: "link", category: form.linkCategory, url: form.url };
-    case "video":
-      return {
-        ...base,
-        kind: "video",
-        provider: form.provider,
-        url: form.url,
-        videoId: form.videoId || slugify(form.title),
-        publishedAt: form.date,
-      };
-    case "event":
-      return {
-        ...base,
-        kind: "event",
-        eventName: form.eventName || form.title,
-        role: form.eventRole,
-        format: form.eventFormat,
-        location: form.location || undefined,
-        startDate: form.date,
-        url: form.url || undefined,
-      };
-    case "project":
-      return {
-        ...base,
-        kind: "project",
-        slug: slugify(form.title),
-        role: form.role,
-        status: form.status,
-        techStack: toList(form.techStack),
-        links: form.url ? [{ label: "Link", url: form.url, kind: "other" }] : [],
-        startDate: form.date,
-      };
-  }
-}
 
 interface ListResponse {
   readonly ok: boolean;
@@ -196,8 +51,9 @@ export function AdminVaultItemsTab() {
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm());
+  const [form, setForm] = useState<ItemDraft>(emptyDraft());
   const [formError, setFormError] = useState<string | null>(null);
+  const [savedNotices, setSavedNotices] = useState<readonly string[] | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function load(): Promise<void> {
@@ -246,15 +102,17 @@ export function AdminVaultItemsTab() {
 
   function startAdd(): void {
     setEditingId(null);
-    setForm(emptyForm());
+    setForm(emptyDraft());
     setFormError(null);
+    setSavedNotices(null);
     setShowForm(true);
   }
 
   function startEdit(item: VaultEntry): void {
     setEditingId(item.id);
-    setForm(entryToForm(item));
+    setForm(draftFromEntry(item));
     setFormError(null);
+    setSavedNotices(null);
     setShowForm(true);
   }
 
@@ -263,7 +121,11 @@ export function AdminVaultItemsTab() {
     setFormError(null);
     try {
       const existing = editingId ? adminItems.find((item) => item.id === editingId) : undefined;
-      const entry = formToEntry(form, existing);
+      const { value: entry, notices } = buildEntryFromDraft(form, {
+        existing,
+        takenIds: new Set([...adminItems, ...baseItems].map((item) => item.id)),
+        today: new Date().toISOString().slice(0, 10),
+      });
       const url = editingId ? `/api/admin/vault-items/${editingId}` : "/api/admin/vault-items";
       const response = await fetch(url, {
         method: editingId ? "PATCH" : "POST",
@@ -272,10 +134,16 @@ export function AdminVaultItemsTab() {
       });
       const body = (await response.json()) as MutationResponse;
       if (!response.ok || !body.ok) {
-        setFormError(body.error ?? "Something went wrong.");
+        const details = body.fieldErrors
+          ? Object.entries(body.fieldErrors)
+              .map(([field, messages]) => `${field}: ${messages.join(", ")}`)
+              .join(" · ")
+          : "";
+        setFormError(`${body.error ?? "Something went wrong."}${details ? ` (${details})` : ""}`);
         return;
       }
       setShowForm(false);
+      setSavedNotices(notices);
       await load();
     } catch {
       setFormError("Network error — please try again.");
@@ -340,6 +208,21 @@ export function AdminVaultItemsTab() {
       </div>
 
       {listError && <p className="ed-error">{listError}</p>}
+      {savedNotices && !showForm && (
+        <div role="status" className="rounded-[4px] border border-border bg-surface px-4 py-3 text-sm text-foreground">
+          <p className="font-semibold">Saved.</p>
+          {savedNotices.length > 0 && (
+            <>
+              <p className="mt-1 text-muted">Smart defaults applied — edit the item any time to fill these in:</p>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-muted">
+                {savedNotices.map((notice) => (
+                  <li key={notice}>{notice}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
       {loading && <p className="text-sm text-muted">Loading…</p>}
 
       {showForm && (
@@ -377,55 +260,6 @@ function matchesSearch(item: VaultEntry, search: string): boolean {
   }
   const haystack = `${item.title} ${item.id}`.toLowerCase();
   return haystack.includes(search.trim().toLowerCase());
-}
-
-function entryToForm(item: VaultEntry): FormState {
-  const base = emptyForm();
-  const trackTech = item.trackIds.includes("tech-product-data");
-  const trackEvents = item.trackIds.includes("events-media-leadership");
-  const shared = {
-    ...base,
-    kind: item.kind as Kind,
-    title: item.title,
-    description: item.description,
-    tags: (item.tags ?? []).join(", "),
-    trackTech,
-    trackEvents,
-    visibility: item.visibility,
-    featured: item.featured ?? false,
-  };
-
-  switch (item.kind) {
-    case "cv":
-      return { ...shared, date: item.createdAt, fileUrl: item.fileUrl, format: item.format, language: item.language, version: item.version, isPrimary: item.isPrimary };
-    case "pdf":
-      return { ...shared, date: item.createdAt, fileUrl: item.fileUrl, pdfCategory: item.category };
-    case "link":
-      return { ...shared, date: item.createdAt, url: item.url, linkCategory: item.category };
-    case "video":
-      return { ...shared, date: item.publishedAt, url: item.url, provider: item.provider, videoId: item.videoId };
-    case "event":
-      return {
-        ...shared,
-        date: item.startDate,
-        eventName: item.eventName,
-        eventRole: item.role,
-        eventFormat: item.format,
-        location: item.location ?? "",
-        url: item.url ?? "",
-      };
-    case "project":
-      return {
-        ...shared,
-        date: item.startDate,
-        role: item.role,
-        status: item.status,
-        techStack: item.techStack.join(", "),
-        url: item.links[0]?.url ?? "",
-      };
-    default:
-      return shared;
-  }
 }
 
 interface ItemListProps {
@@ -500,8 +334,8 @@ function ItemList({ title, items, onEdit, onDelete, onMove, editable }: ItemList
 }
 
 interface ItemFormProps {
-  readonly form: FormState;
-  readonly onChange: (form: FormState) => void;
+  readonly form: ItemDraft;
+  readonly onChange: (form: ItemDraft) => void;
   readonly onSubmit: () => void;
   readonly onCancel: () => void;
   readonly submitting: boolean;
@@ -509,10 +343,65 @@ interface ItemFormProps {
   readonly isEditing: boolean;
 }
 
+const KIND_OPTIONS: readonly { readonly value: DraftKind; readonly label: string }[] = (
+  ["project", "video", "pdf", "link", "event", "cv"] as const
+).map((value) => ({ value, label: DRAFT_KIND_LABEL[value] }));
+
+const TRACK_OPTIONS = [
+  { value: "all", label: "Both desks (Tech + PR & Stage)" },
+  { value: "tech-product-data", label: "Tech Desk — Tech, Product & Data" },
+  { value: "events-media-leadership", label: "PR & Stage — Events, Media & Leadership" },
+] as const;
+
+/** What the Link box means for each type, and what happens when it's blank. */
+const LINK_GUIDE: Record<DraftKind, { readonly label: string; readonly placeholder: string; readonly hint: string }> = {
+  project: {
+    label: "Link",
+    placeholder: "github.com/you/repo or a live demo URL",
+    hint: "Repo, demo or case study. Blank → no button. “https://” is added for you.",
+  },
+  video: {
+    label: "Link",
+    placeholder: "youtube.com/watch?v=… or upload an MP4",
+    hint: "YouTube embeds in the proof viewer. Blank → “Proof not attached yet”.",
+  },
+  pdf: {
+    label: "Link",
+    placeholder: "Upload a PDF or paste https://…",
+    hint: "The PDF opens in the proof viewer. Blank → “Proof not attached yet”.",
+  },
+  link: {
+    label: "Link",
+    placeholder: "example.com/article, name@mail.com, or tel:+880…",
+    hint: "Press coverage, profile, article. Blank → “Proof not attached yet”.",
+  },
+  event: {
+    label: "Link",
+    placeholder: "Event page, photo album, or press release URL",
+    hint: "Optional — shows an “Event page” button.",
+  },
+  cv: {
+    label: "Link",
+    placeholder: "Upload a PDF/DOCX CV or paste https://…",
+    hint: "Format is detected from the file. Blank → no download button yet.",
+  },
+};
+
+const PLACE_GUIDE: Record<DraftKind, string> = {
+  project: "Client, team or company — e.g. Airloom.",
+  video: "Channel, client or venue — e.g. Airloom.",
+  pdf: "Issuer or publisher — e.g. a university or PUNAB.",
+  link: "Outlet or site — e.g. a newspaper name.",
+  event: "Venue or host — e.g. PUNAB, Dhaka.",
+  cv: "Optional — who this CV version was prepared for.",
+};
+
 function ItemForm({ form, onChange, onSubmit, onCancel, submitting, error, isEditing }: ItemFormProps) {
-  function set<K extends keyof FormState>(key: K, value: FormState[K]): void {
+  function set<K extends keyof ItemDraft>(key: K, value: ItemDraft[K]): void {
     onChange({ ...form, [key]: value });
   }
+  const linkGuide = LINK_GUIDE[form.kind];
+  const usesUpload = form.kind === "pdf" || form.kind === "cv" || form.kind === "video";
 
   return (
     <form
@@ -520,162 +409,229 @@ function ItemForm({ form, onChange, onSubmit, onCancel, submitting, error, isEdi
         event.preventDefault();
         onSubmit();
       }}
+      noValidate
       className="ed-panel space-y-5 p-5 sm:p-6"
     >
-      <div className="flex items-baseline justify-between gap-3 border-b border-border pb-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-4">
         <h3 className="font-serif text-2xl text-foreground">{isEditing ? "Edit item" : "New item"}</h3>
         <span className="ed-eyebrow text-accent">{isEditing ? "Editing" : "Draft"}</span>
+        <p className="basis-full text-sm text-muted">
+          Every box is optional — fill in what you know and press Save. Blank boxes get clean defaults, and anything
+          missing (a year, a file) is shown on the site as pending instead of guessed.
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <LabeledSelect
-          label="Type"
-          value={form.kind}
-          onChange={(value) => set("kind", value as Kind)}
-          options={["project", "video", "pdf", "link", "event", "cv"]}
-          disabled={isEditing}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Type" hint="What kind of proof this is. Default: Project.">
+          {(id, hintId) => (
+            <select
+              id={id}
+              aria-describedby={hintId}
+              value={form.kind}
+              disabled={isEditing}
+              onChange={(event) => set("kind", event.target.value as DraftKind)}
+              className="ed-input"
+            >
+              {KIND_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <TextField
+          label="Title"
+          value={form.title}
+          onChange={(value) => set("title", value)}
+          placeholder="e.g. Playwright regression suite"
+          hint="The headline on the card. Blank → “Untitled …” (or the type + place)."
         />
-        <LabeledInput label="Title" value={form.title} onChange={(value) => set("title", value)} />
-        <LabeledInput label="Date" value={form.date} onChange={(value) => set("date", value)} placeholder="YYYY-MM-DD" />
-        <LabeledInput label="Tags (comma-separated)" value={form.tags} onChange={(value) => set("tags", value)} />
+        <Field label="Desk / Track" hint="Which desk shows it. Default: both desks.">
+          {(id, hintId) => (
+            <select
+              id={id}
+              aria-describedby={hintId}
+              value={form.track}
+              onChange={(event) => set("track", event.target.value as ItemDraft["track"])}
+              className="ed-input"
+            >
+              {TRACK_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <TextField
+          label="Place / Org"
+          value={form.place}
+          onChange={(value) => set("place", value)}
+          placeholder="e.g. PUNAB, Airloom, Dhaka"
+          hint={PLACE_GUIDE[form.kind]}
+        />
+        <TextField
+          label="Year"
+          value={form.year}
+          onChange={(value) => set("year", value)}
+          placeholder="2024, 2024-05 or May 2024"
+          hint="Blank → shown as “Pending verification”, never a guessed date."
+        />
+        {usesUpload ? (
+          <AdminFileUploadField
+            label={linkGuide.label}
+            value={form.link}
+            onChange={(value) => set("link", value)}
+            accept={form.kind === "pdf" ? "application/pdf" : form.kind === "cv" ? "application/pdf,.docx" : "video/mp4,video/webm"}
+            placeholder={linkGuide.placeholder}
+            hint={linkGuide.hint}
+          />
+        ) : (
+          <TextField
+            label={linkGuide.label}
+            value={form.link}
+            onChange={(value) => set("link", value)}
+            placeholder={linkGuide.placeholder}
+            hint={linkGuide.hint}
+          />
+        )}
       </div>
 
-      <label className="block text-sm">
-        <span className="ed-label">Summary</span>
-        <textarea
-          value={form.description}
-          onChange={(event) => set("description", event.target.value)}
+      <TextAreaField
+        label="Short Note"
+        value={form.note}
+        onChange={(value) => set("note", value)}
+        rows={3}
+        placeholder="One or two sentences: what it was and what you did."
+        hint="Shown on the card and in the proof viewer. Blank → “Details to follow.”"
+      />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <TextAreaField
+          label="Proof Points"
+          value={form.proofPoints}
+          onChange={(value) => set("proofPoints", value)}
           rows={3}
-          className="ed-input mt-1"
+          placeholder={"One per line, e.g.\nRuns on every pull request\nCut release QA from a day to an hour"}
+          hint="Short bullets shown as Highlights in the proof viewer."
         />
-      </label>
-
-      <div className="flex gap-4">
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <input type="checkbox" checked={form.trackTech} onChange={(event) => set("trackTech", event.target.checked)} />
-          Tech, Product & Data
-        </label>
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <input type="checkbox" checked={form.trackEvents} onChange={(event) => set("trackEvents", event.target.checked)} />
-          Events, Media & Leadership
-        </label>
+        <TextField
+          label="Tags"
+          value={form.tags}
+          onChange={(value) => set("tags", value)}
+          placeholder="playwright, qa, n8n"
+          hint="Comma-separated words that help search. Optional."
+        />
       </div>
 
-      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
-        <LabeledSelect
-          label="Visibility (private = never sent to visitors; unlisted = hidden from lists)"
-          value={form.visibility}
-          onChange={(value) => set("visibility", value as FormState["visibility"])}
-          options={["public", "unlisted", "private"]}
-        />
-        <label className="flex items-center gap-2 pb-2 text-sm text-foreground">
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+        <Field label="Visibility" hint="Public = everywhere · Unlisted = only by direct proof link · Private = never sent to visitors.">
+          {(id, hintId) => (
+            <select
+              id={id}
+              aria-describedby={hintId}
+              value={form.visibility}
+              onChange={(event) => set("visibility", event.target.value as ItemDraft["visibility"])}
+              className="ed-input"
+            >
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Private</option>
+            </select>
+          )}
+        </Field>
+        <label className="flex items-center gap-2 pt-7 text-sm text-foreground">
           <input type="checkbox" checked={form.featured} onChange={(event) => set("featured", event.target.checked)} />
           Featured (shown in “Selected works”)
         </label>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {form.kind === "cv" && (
-          <>
-            <LabeledSelect label="Format" value={form.format} onChange={(value) => set("format", value as FormState["format"])} options={["pdf", "docx"]} />
-            <AdminFileUploadField
-              label="File"
-              value={form.fileUrl}
-              onChange={(value) => set("fileUrl", value)}
-              accept="application/pdf,.docx"
-              placeholder="/cvs/your-file.pdf"
-            />
-            <LabeledInput label="Language" value={form.language} onChange={(value) => set("language", value)} />
-            <LabeledInput label="Version" value={form.version} onChange={(value) => set("version", value)} />
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <input type="checkbox" checked={form.isPrimary} onChange={(event) => set("isPrimary", event.target.checked)} />
-              Primary CV for its track
-            </label>
-          </>
-        )}
-        {form.kind === "pdf" && (
-          <>
-            <LabeledSelect
-              label="Category"
-              value={form.pdfCategory}
-              onChange={(value) => set("pdfCategory", value as FormState["pdfCategory"])}
-              options={["certificate", "report", "whitepaper", "transcript", "reference", "other"]}
-            />
-            <AdminFileUploadField
-              label="File"
-              value={form.fileUrl}
-              onChange={(value) => set("fileUrl", value)}
-              accept="application/pdf"
-              placeholder="/pdfs/your-file.pdf"
-            />
-          </>
-        )}
-        {form.kind === "link" && (
-          <>
-            <LabeledSelect
-              label="Category"
-              value={form.linkCategory}
-              onChange={(value) => set("linkCategory", value as FormState["linkCategory"])}
-              options={["social", "publication", "press", "portfolio", "contact", "other"]}
-            />
-            <LabeledInput label="URL" value={form.url} onChange={(value) => set("url", value)} />
-          </>
-        )}
-        {form.kind === "video" && (
-          <>
-            <LabeledSelect
-              label="Provider"
-              value={form.provider}
-              onChange={(value) => set("provider", value as FormState["provider"])}
-              options={["youtube", "vimeo", "self-hosted"]}
-            />
-            {form.provider === "self-hosted" ? (
-              <AdminFileUploadField
-                label="Video file"
-                value={form.url}
-                onChange={(value) => set("url", value)}
-                accept="video/mp4,video/webm"
-                placeholder="/uploads/your-video.mp4"
+      <details className="rounded-[4px] border border-border px-4 py-3">
+        <summary className="cursor-pointer text-sm font-semibold text-foreground">
+          More details for {DRAFT_KIND_LABEL[form.kind]} <span className="font-normal text-muted">(optional)</span>
+        </summary>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {form.kind === "project" && (
+            <>
+              <TextField label="Your role" value={form.role} onChange={(value) => set("role", value)} placeholder="e.g. QA automation lead" hint="Blank → the role row is hidden." />
+              <SelectField
+                label="Status"
+                value={form.status}
+                onChange={(value) => set("status", value as ItemDraft["status"])}
+                options={[["live", "Live"], ["in-progress", "In progress"], ["archived", "Archived"], ["concept", "Concept"]]}
+                hint="Default: Live."
               />
-            ) : (
-              <LabeledInput label="Video URL" value={form.url} onChange={(value) => set("url", value)} />
-            )}
-            <LabeledInput label="Video ID (optional)" value={form.videoId} onChange={(value) => set("videoId", value)} />
-          </>
-        )}
-        {form.kind === "event" && (
-          <>
-            <LabeledInput label="Event name" value={form.eventName} onChange={(value) => set("eventName", value)} />
-            <LabeledSelect
-              label="Role"
-              value={form.eventRole}
-              onChange={(value) => set("eventRole", value as FormState["eventRole"])}
-              options={["speaker", "organizer", "panelist", "mentor", "participant", "attendee"]}
+              <TextField label="Tools used" value={form.techStack} onChange={(value) => set("techStack", value)} placeholder="Playwright, TypeScript, n8n" hint="Comma-separated." />
+            </>
+          )}
+          {form.kind === "event" && (
+            <>
+              <TextField label="Event name" value={form.eventName} onChange={(value) => set("eventName", value)} placeholder="e.g. PUNAB Youth Summit" hint="Blank → uses the Title." />
+              <SelectField
+                label="Your role at the event"
+                value={form.eventRole}
+                onChange={(value) => set("eventRole", value as ItemDraft["eventRole"])}
+                options={[["organizer", "Organizer"], ["speaker", "Speaker"], ["panelist", "Panelist"], ["mentor", "Mentor"], ["participant", "Participant"], ["attendee", "Attendee"]]}
+                hint="Default: Organizer."
+              />
+              <SelectField
+                label="Event format"
+                value={form.eventFormat}
+                onChange={(value) => set("eventFormat", value as ItemDraft["eventFormat"])}
+                options={[["in-person", "In person"], ["virtual", "Virtual"], ["hybrid", "Hybrid"]]}
+                hint="Default: In person."
+              />
+            </>
+          )}
+          {form.kind === "pdf" && (
+            <SelectField
+              label="Document category"
+              value={form.pdfCategory}
+              onChange={(value) => set("pdfCategory", value as ItemDraft["pdfCategory"])}
+              options={[["certificate", "Certificate"], ["report", "Report"], ["whitepaper", "Whitepaper"], ["transcript", "Transcript"], ["reference", "Reference"], ["other", "Other"]]}
+              hint="Default: Other."
             />
-            <LabeledSelect
-              label="Format"
-              value={form.eventFormat}
-              onChange={(value) => set("eventFormat", value as FormState["eventFormat"])}
-              options={["in-person", "virtual", "hybrid"]}
+          )}
+          {form.kind === "link" && (
+            <SelectField
+              label="Link category"
+              value={form.linkCategory}
+              onChange={(value) => set("linkCategory", value as ItemDraft["linkCategory"])}
+              options={[["press", "Press"], ["publication", "Publication"], ["portfolio", "Portfolio"], ["social", "Social"], ["contact", "Contact"], ["other", "Other"]]}
+              hint="Default: Other."
             />
-            <LabeledInput label="Location (optional)" value={form.location} onChange={(value) => set("location", value)} />
-            <LabeledInput label="Event URL (optional)" value={form.url} onChange={(value) => set("url", value)} />
-          </>
-        )}
-        {form.kind === "project" && (
-          <>
-            <LabeledInput label="Role" value={form.role} onChange={(value) => set("role", value)} />
-            <LabeledSelect
-              label="Status"
-              value={form.status}
-              onChange={(value) => set("status", value as FormState["status"])}
-              options={["live", "in-progress", "archived", "concept"]}
-            />
-            <LabeledInput label="Tech stack (comma-separated)" value={form.techStack} onChange={(value) => set("techStack", value)} />
-            <LabeledInput label="Primary link URL (optional)" value={form.url} onChange={(value) => set("url", value)} />
-          </>
-        )}
-      </div>
+          )}
+          {form.kind === "video" && (
+            <>
+              <SelectField
+                label="Video platform"
+                value={form.provider}
+                onChange={(value) => set("provider", value as ItemDraft["provider"])}
+                options={[["auto", "Detect from link"], ["youtube", "YouTube"], ["vimeo", "Vimeo"], ["self-hosted", "Uploaded file"]]}
+                hint="Default: detected from the link."
+              />
+              <TextField label="Video ID" value={form.videoId} onChange={(value) => set("videoId", value)} placeholder="Read from the YouTube link" hint="Rarely needed — taken from the link." />
+            </>
+          )}
+          {form.kind === "cv" && (
+            <>
+              <SelectField
+                label="File format"
+                value={form.format}
+                onChange={(value) => set("format", value as ItemDraft["format"])}
+                options={[["auto", "Detect from file"], ["pdf", "PDF"], ["docx", "Word (.docx)"]]}
+                hint="Default: detected from the file."
+              />
+              <TextField label="Language" value={form.language} onChange={(value) => set("language", value)} placeholder="en" hint="Default: en." />
+              <TextField label="Version" value={form.version} onChange={(value) => set("version", value)} placeholder="2025-01" hint="Default: the Year, or today." />
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <input type="checkbox" checked={form.isPrimary} onChange={(event) => set("isPrimary", event.target.checked)} />
+                Primary CV for its track
+              </label>
+            </>
+          )}
+        </div>
+      </details>
 
       {error && (
         <p role="alert" className="ed-error">
@@ -695,59 +651,101 @@ function ItemForm({ form, onChange, onSubmit, onCancel, submitting, error, isEdi
   );
 }
 
-function LabeledInput({
+/** A label + control + one-line guide, wired with `htmlFor` / `aria-describedby`. */
+function Field({
   label,
-  value,
-  onChange,
-  placeholder,
+  hint,
+  children,
 }: {
+  readonly label: string;
+  readonly hint?: string;
+  readonly children: (id: string, hintId: string | undefined) => ReactNode;
+}) {
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
+  return (
+    <div className="text-sm">
+      <label htmlFor={id} className="ed-label">
+        {label}
+      </label>
+      {children(id, hintId)}
+      {hint && (
+        <p id={hintId} className="mt-1 text-xs text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface TextFieldProps {
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly placeholder?: string;
-}) {
+  readonly hint?: string;
+}
+
+function TextField({ label, value, onChange, placeholder, hint }: TextFieldProps) {
   return (
-    <label className="block text-sm">
-      <span className="ed-label">{label}</span>
-      <input
-        type="text"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        className="ed-input mt-1"
-      />
-    </label>
+    <Field label={label} hint={hint}>
+      {(id, hintId) => (
+        <input
+          id={id}
+          type="text"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          aria-describedby={hintId}
+          className="ed-input"
+        />
+      )}
+    </Field>
   );
 }
 
-function LabeledSelect({
+function TextAreaField({ rows, ...props }: TextFieldProps & { readonly rows: number }) {
+  return (
+    <Field label={props.label} hint={props.hint}>
+      {(id, hintId) => (
+        <textarea
+          id={id}
+          value={props.value}
+          onChange={(event) => props.onChange(event.target.value)}
+          placeholder={props.placeholder}
+          rows={rows}
+          aria-describedby={hintId}
+          className="ed-input"
+        />
+      )}
+    </Field>
+  );
+}
+
+function SelectField({
   label,
   value,
   onChange,
   options,
-  disabled,
+  hint,
 }: {
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
-  readonly options: readonly string[];
-  readonly disabled?: boolean;
+  readonly options: readonly (readonly [string, string])[];
+  readonly hint?: string;
 }) {
   return (
-    <label className="block text-sm">
-      <span className="ed-label">{label}</span>
-      <select
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-        className="ed-input mt-1"
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Field label={label} hint={hint}>
+      {(id, hintId) => (
+        <select id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-describedby={hintId} className="ed-input">
+          {options.map(([optionValue, optionLabel]) => (
+            <option key={optionValue} value={optionValue}>
+              {optionLabel}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }

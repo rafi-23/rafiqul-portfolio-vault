@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { cleanSectionEntry, optionalText } from "@/lib/adminDefaults";
 import type { CustomSection, CustomSectionEntry, SectionLayout, SectionSetting } from "@/types/adminStore";
 import { AdminFileUploadField } from "./AdminFileUploadField";
 
 const LAYOUTS: readonly SectionLayout[] = ["cards", "list", "timeline", "media-grid"];
+
+const LAYOUT_LABEL: Record<SectionLayout, string> = {
+  cards: "Cards — a grid of work cards",
+  list: "List — compact rows",
+  timeline: "Timeline — ordered by year",
+  "media-grid": "Media grid — PDFs & videos up front",
+};
 
 function emptyEntry(): CustomSectionEntry {
   return { id: `entry-${Date.now()}`, title: "" };
@@ -53,14 +61,12 @@ export function AdminSectionsTab() {
 
   async function handleCreate(): Promise<void> {
     setCreateError(null);
-    if (!newTitle.trim()) {
-      setCreateError("Title is required.");
-      return;
-    }
+    // Blank title → a numbered default, so creating never blocks.
+    const title = optionalText(newTitle) ?? `Untitled section ${sections.length + 1}`;
     const response = await fetch("/api/admin/sections", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: newTitle, subtitle: newSubtitle || undefined, layout: newLayout }),
+      body: JSON.stringify({ title, subtitle: optionalText(newSubtitle), layout: newLayout }),
     });
     const body = (await response.json()) as { ok: boolean; error?: string };
     if (!response.ok || !body.ok) {
@@ -131,30 +137,14 @@ export function AdminSectionsTab() {
           <h3 className="font-serif text-xl text-foreground">New section</h3>
           <span className="ed-eyebrow">Draft</span>
         </div>
+        <p className="text-sm text-muted">
+          A section is a titled group of Custom Work Cards on the public page. Every box is optional — a blank title
+          becomes “Untitled section”.
+        </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <input
-            value={newTitle}
-            onChange={(event) => setNewTitle(event.target.value)}
-            placeholder="Title"
-            className="ed-input sm:col-span-1"
-          />
-          <input
-            value={newSubtitle}
-            onChange={(event) => setNewSubtitle(event.target.value)}
-            placeholder="Subtitle (optional)"
-            className="ed-input sm:col-span-1"
-          />
-          <select
-            value={newLayout}
-            onChange={(event) => setNewLayout(event.target.value as SectionLayout)}
-            className="ed-input"
-          >
-            {LAYOUTS.map((layout) => (
-              <option key={layout} value={layout}>
-                {layout}
-              </option>
-            ))}
-          </select>
+          <GuidedInput label="Section title" value={newTitle} onChange={setNewTitle} placeholder="e.g. Campaign Videos" hint="Heading on the page." />
+          <GuidedInput label="Subtitle" value={newSubtitle} onChange={setNewSubtitle} placeholder="e.g. Cuts edited for Airloom" hint="One line under the heading. Optional." />
+          <LayoutSelect label="Layout" value={newLayout} onChange={setNewLayout} />
         </div>
         {createError && <p className="ed-error">{createError}</p>}
         <button type="button" onClick={handleCreate} className="ed-btn ed-btn-primary">
@@ -211,21 +201,45 @@ function SectionEditor({ section, position, visible, canMoveUp, canMoveDown, onM
     setEntries(entries.filter((_, i) => i !== index));
   }
 
+  const [notices, setNotices] = useState<readonly string[] | null>(null);
+
   async function handleSave(): Promise<void> {
     setSaving(true);
     setError(null);
-    const response = await fetch(`/api/admin/sections/${section.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, subtitle: subtitle || undefined, layout, entries }),
-    });
-    const body = (await response.json()) as { ok: boolean; error?: string };
-    setSaving(false);
-    if (!response.ok || !body.ok) {
-      setError(body.error ?? "Failed to save.");
-      return;
+    setNotices(null);
+    // Blank cards are dropped, blank titles defaulted, loose dates/links
+    // normalized; unsafe links are left out and reported — never blocking.
+    const cleaned = entries.map((entry, index) => cleanSectionEntry(entry, index + 1));
+    const keptEntries = cleaned.flatMap((result) => (result.value ? [result.value] : []));
+    const applied = cleaned.flatMap((result) => result.notices);
+    const dropped = cleaned.length - keptEntries.length;
+    if (dropped > 0) {
+      applied.push(`${dropped} empty card${dropped === 1 ? " was" : "s were"} removed.`);
     }
-    onSaved();
+    const cleanTitle = optionalText(title) ?? section.title;
+    if (!optionalText(title)) {
+      applied.push(`Section title was blank — kept “${section.title}”.`);
+    }
+    try {
+      const response = await fetch(`/api/admin/sections/${section.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: cleanTitle, subtitle: optionalText(subtitle), layout, entries: keptEntries }),
+      });
+      const body = (await response.json()) as { ok: boolean; error?: string };
+      if (!response.ok || !body.ok) {
+        setError(body.error ?? "Failed to save.");
+        return;
+      }
+      setEntries(keptEntries);
+      setTitle(cleanTitle);
+      setNotices(applied);
+      onSaved();
+    } catch {
+      setError("Network error — nothing was saved.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -256,24 +270,9 @@ function SectionEditor({ section, position, visible, canMoveUp, canMoveDown, onM
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <input value={title} onChange={(event) => setTitle(event.target.value)} aria-label="Section title" className="ed-input font-serif text-base" />
-        <input
-          value={subtitle}
-          onChange={(event) => setSubtitle(event.target.value)}
-          placeholder="Subtitle"
-          className="ed-input"
-        />
-        <select
-          value={layout}
-          onChange={(event) => setLayout(event.target.value as SectionLayout)}
-          className="ed-input"
-        >
-          {LAYOUTS.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
+        <GuidedInput label="Section title" value={title} onChange={setTitle} placeholder={section.title} hint="Blank → keeps the current title." />
+        <GuidedInput label="Subtitle" value={subtitle} onChange={setSubtitle} placeholder="Optional one-liner" hint="Optional." />
+        <LayoutSelect label="Layout" value={layout} onChange={setLayout} />
       </div>
 
       <div className="space-y-2">
@@ -281,61 +280,37 @@ function SectionEditor({ section, position, visible, canMoveUp, canMoveDown, onM
           <span>Entries</span>
           <span className="ed-num">{String(entries.length).padStart(2, "0")}</span>
         </h4>
+        <p className="text-xs text-muted">
+          Custom Work Cards — fill any boxes you like. Empty cards are removed on save; a card without a title is saved
+          as “Untitled card”. Links get “https://” added automatically.
+        </p>
         {entries.map((entry, index) => (
-          <div key={entry.id} className="grid grid-cols-1 gap-2 rounded-[2px] border border-border bg-background p-3 sm:grid-cols-6">
-            <input
-              value={entry.title}
-              onChange={(event) => updateEntry(index, { title: event.target.value })}
-              placeholder="Title"
-              className="ed-input ed-input-sm sm:col-span-2"
-            />
-            <input
-              value={entry.date ?? ""}
-              onChange={(event) => updateEntry(index, { date: event.target.value || undefined })}
-              placeholder="Date"
-              className="ed-input ed-input-sm"
-            />
-            <input
-              value={entry.url ?? ""}
-              onChange={(event) => updateEntry(index, { url: event.target.value || undefined })}
-              placeholder="URL"
-              className="ed-input ed-input-sm"
-            />
-            <div className="flex items-center gap-2 sm:col-span-2">
-              <input
-                value={entry.videoUrl ?? ""}
-                onChange={(event) => updateEntry(index, { videoUrl: event.target.value || undefined })}
-                placeholder="Video URL"
-                className="ed-input ed-input-sm flex-1"
-              />
-              <button type="button" onClick={() => removeEntry(index)} aria-label={`Remove entry ${index + 1}`} className="ed-action">
-                ✕
-              </button>
-            </div>
-            <div className="sm:col-span-6">
-              <AdminFileUploadField
-                label="PDF"
-                value={entry.pdfUrl ?? ""}
-                onChange={(value) => updateEntry(index, { pdfUrl: value || undefined })}
-                accept="application/pdf"
-                placeholder="PDF URL"
-              />
-            </div>
-            <textarea
-              value={entry.description ?? ""}
-              onChange={(event) => updateEntry(index, { description: event.target.value || undefined })}
-              placeholder="Description"
-              rows={2}
-              className="ed-input ed-input-sm sm:col-span-6"
-            />
-          </div>
+          <CardEditor
+            key={entry.id}
+            entry={entry}
+            position={index + 1}
+            onChange={(patch) => updateEntry(index, patch)}
+            onRemove={() => removeEntry(index)}
+          />
         ))}
         <button type="button" onClick={() => setEntries([...entries, emptyEntry()])} className="ed-btn ed-btn-sm w-full border-dashed">
-          + Add entry
+          + Add card
         </button>
       </div>
 
       {error && <p className="ed-error">{error}</p>}
+      {notices && (
+        <div role="status" className="text-sm text-foreground">
+          <p className="font-semibold">Section saved.</p>
+          {notices.length > 0 && (
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted">
+              {notices.map((notice) => (
+                <li key={notice}>{notice}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <button
         type="button"
         onClick={handleSave}
@@ -344,6 +319,149 @@ function SectionEditor({ section, position, visible, canMoveUp, canMoveDown, onM
       >
         {saving ? "Saving…" : "Save section"}
       </button>
+    </div>
+  );
+}
+
+function CardEditor({
+  entry,
+  position,
+  onChange,
+  onRemove,
+}: {
+  readonly entry: CustomSectionEntry;
+  readonly position: number;
+  readonly onChange: (patch: Partial<CustomSectionEntry>) => void;
+  readonly onRemove: () => void;
+}) {
+  const optional = (value: string): string | undefined => (value === "" ? undefined : value);
+  return (
+    <fieldset className="grid grid-cols-1 gap-3 rounded-[2px] border border-border bg-background p-3 sm:grid-cols-6">
+      <legend className="ed-eyebrow px-1">Card {position}</legend>
+      <div className="sm:col-span-3">
+        <GuidedInput label="Card title" value={entry.title} onChange={(value) => onChange({ title: value })} placeholder="e.g. Youth Summit recap" size="sm" />
+      </div>
+      <div className="sm:col-span-2">
+        <GuidedInput label="Year" value={entry.date ?? ""} onChange={(value) => onChange({ date: optional(value) })} placeholder="2024 or 2024-05" size="sm" />
+      </div>
+      <div className="flex items-end justify-end sm:col-span-1">
+        <button type="button" onClick={onRemove} aria-label={`Remove card ${position}`} className="ed-action pb-2">
+          Remove
+        </button>
+      </div>
+      <div className="sm:col-span-3">
+        <GuidedInput label="Link" value={entry.url ?? ""} onChange={(value) => onChange({ url: optional(value) })} placeholder="example.com/article" size="sm" />
+      </div>
+      <div className="sm:col-span-3">
+        <GuidedInput label="Video link" value={entry.videoUrl ?? ""} onChange={(value) => onChange({ videoUrl: optional(value) })} placeholder="youtube.com/watch?v=…" size="sm" />
+      </div>
+      <div className="sm:col-span-6">
+        <AdminFileUploadField
+          label="PDF"
+          value={entry.pdfUrl ?? ""}
+          onChange={(value) => onChange({ pdfUrl: optional(value) })}
+          accept="application/pdf"
+          placeholder="Upload a PDF or paste https://…"
+        />
+      </div>
+      <div className="sm:col-span-4">
+        <GuidedTextarea label="Short note" value={entry.description ?? ""} onChange={(value) => onChange({ description: optional(value) })} placeholder="One or two sentences about this work." />
+      </div>
+      <div className="sm:col-span-2">
+        <GuidedInput
+          label="Tags"
+          value={(entry.tags ?? []).join(", ")}
+          onChange={(value) => onChange({ tags: value.split(",").map((tag) => tag.trimStart()) })}
+          placeholder="video, airloom"
+          size="sm"
+        />
+      </div>
+    </fieldset>
+  );
+}
+
+function GuidedInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  hint,
+  size,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly placeholder?: string;
+  readonly hint?: string;
+  readonly size?: "sm";
+}) {
+  const id = useId();
+  return (
+    <div className="text-sm">
+      <label htmlFor={id} className="ed-label">
+        {label}
+      </label>
+      <input
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className={`ed-input ${size === "sm" ? "ed-input-sm" : ""}`}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-xs text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function GuidedTextarea({
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly placeholder?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="text-sm">
+      <label htmlFor={id} className="ed-label">
+        {label}
+      </label>
+      <textarea id={id} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} rows={2} className="ed-input ed-input-sm" />
+    </div>
+  );
+}
+
+function LayoutSelect({
+  label,
+  value,
+  onChange,
+}: {
+  readonly label: string;
+  readonly value: SectionLayout;
+  readonly onChange: (value: SectionLayout) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="text-sm">
+      <label htmlFor={id} className="ed-label">
+        {label}
+      </label>
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value as SectionLayout)} className="ed-input">
+        {LAYOUTS.map((option) => (
+          <option key={option} value={option}>
+            {LAYOUT_LABEL[option]}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

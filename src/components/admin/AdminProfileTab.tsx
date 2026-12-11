@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ContactLink, RoleTrack } from "@/types/profile";
 import type { CoreSectionId, HeroSettings, ProfileOverrides, SectionSetting } from "@/types/adminStore";
+import { hostLabel, normalizeRating, normalizeUrl, optionalText, type CleanResult } from "@/lib/adminDefaults";
 import { AdminFileUploadField } from "./AdminFileUploadField";
 
 /** Form-state mirror of `HeroSettings`: every field a string, blank = unset. */
@@ -35,20 +36,43 @@ function heroToForm(hero: HeroSettings | undefined): HeroForm {
   };
 }
 
-/** Blank fields are dropped so the server-side schema (min length 1) never sees `""`; the hero is saved as a full replace, so dropping a field clears it. */
-function formToHero(form: HeroForm): HeroSettings {
-  const text = (value: string): string | undefined => (value.trim() === "" ? undefined : value.trim());
-  const ratingText = form.rating.trim();
+/**
+ * Blank fields are dropped so the server-side schema (min length 1) never
+ * sees `""`; the hero is saved as a full replace, so dropping a field
+ * clears it (= the built-in default). A loose rating ("4/5", "★★★★") or a
+ * bare-domain portrait URL is normalized instead of blocking the save.
+ */
+function formToHero(form: HeroForm): CleanResult<HeroSettings> {
+  const rating = normalizeRating(form.rating);
+  const portrait = normalizeUrl(form.portraitUrl, "Portrait image");
   return {
-    greeting: text(form.greeting),
-    role: text(form.role),
-    portraitUrl: text(form.portraitUrl),
-    quote: text(form.quote),
-    rating: ratingText === "" ? undefined : Number(ratingText),
-    ratingLabel: text(form.ratingLabel),
-    statValue: text(form.statValue),
-    statLabel: text(form.statLabel),
+    value: {
+      greeting: optionalText(form.greeting)?.slice(0, 40),
+      role: optionalText(form.role)?.slice(0, 120),
+      portraitUrl: portrait.value,
+      quote: optionalText(form.quote)?.slice(0, 280),
+      rating: rating.value,
+      ratingLabel: optionalText(form.ratingLabel)?.slice(0, 80),
+      statValue: optionalText(form.statValue)?.slice(0, 24),
+      statLabel: optionalText(form.statLabel)?.slice(0, 80),
+    },
+    notices: [...rating.notices, ...portrait.notices],
   };
+}
+
+/** Drops blank contact rows, fixes up URLs, and labels unnamed links by their host. */
+function cleanContactLinks(links: readonly ContactLink[]): CleanResult<ContactLink[]> {
+  const notices: string[] = [];
+  const value = links.flatMap((link, index) => {
+    const url = normalizeUrl(link.url, `Contact link ${index + 1}`, { allowedProtocols: ["https:", "mailto:", "tel:"] });
+    notices.push(...url.notices);
+    if (!url.value) {
+      return [];
+    }
+    const label = optionalText(link.label) ?? hostLabel(url.value) ?? "Link";
+    return [{ ...link, label, url: url.value }];
+  });
+  return { value, notices };
 }
 
 const CORE_SECTION_LABELS: Record<CoreSectionId, string> = {
@@ -70,6 +94,8 @@ export function AdminProfileTab() {
   const [location, setLocation] = useState("");
   const [contactLinks, setContactLinks] = useState<ContactLink[]>([]);
   const [tracks, setTracks] = useState<RoleTrack[]>([]);
+  const [baseTracks, setBaseTracks] = useState<RoleTrack[]>([]);
+  const [notices, setNotices] = useState<readonly string[]>([]);
   const [hero, setHero] = useState<HeroForm>(EMPTY_HERO_FORM);
   const [allSettings, setAllSettings] = useState<SectionSetting[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,6 +121,7 @@ export function AdminProfileTab() {
         setLocation(profileBody.profileOverrides.location ?? "");
         setContactLinks([...(profileBody.profileOverrides.contactLinks ?? [])]);
         setTracks([...(profileBody.profileOverrides.tracks ?? profileBody.baseTracks ?? [])]);
+        setBaseTracks([...(profileBody.baseTracks ?? [])]);
         setHero(heroToForm(profileBody.profileOverrides.hero));
       }
       if (sectionsBody.ok && sectionsBody.sectionSettings) {
@@ -150,15 +177,21 @@ export function AdminProfileTab() {
   async function handleSave(): Promise<void> {
     setStatus("saving");
     setError(null);
-    const rating = hero.rating.trim();
-    if (rating !== "" && (!Number.isFinite(Number(rating)) || Number(rating) < 0 || Number(rating) > 5)) {
-      setError("Hero rating must be a number from 0 to 5.");
-      setStatus("error");
-      return;
-    }
-    // Blank text overrides are omitted (JSON drops `undefined`) rather than
-    // sent as "", which the schema rejects — blank means "use the default".
-    const optional = (value: string): string | undefined => (value.trim() === "" ? undefined : value);
+    setNotices([]);
+    // Nothing here blocks a save: blank text overrides are omitted (blank =
+    // "use the default"), loose values are normalized, and anything that
+    // can't be made safe is left out and listed as a notice.
+    const optional = optionalText;
+    const heroResult = formToHero(hero);
+    const contactResult = cleanContactLinks(contactLinks);
+    const cleanTracks = tracks.map((track) => {
+      const base = baseTracks.find((candidate) => candidate.id === track.id);
+      return {
+        ...track,
+        label: optionalText(track.label) ?? base?.label ?? track.id,
+        description: optionalText(track.description) ?? base?.description ?? track.id,
+      };
+    });
     try {
       const profileResponse = await fetch("/api/admin/profile", {
         method: "PATCH",
@@ -167,9 +200,9 @@ export function AdminProfileTab() {
           headline: optional(headline),
           summary: optional(summary),
           location: optional(location),
-          contactLinks,
-          tracks,
-          hero: formToHero(hero),
+          contactLinks: contactResult.value,
+          tracks: cleanTracks,
+          hero: heroResult.value,
         }),
       });
       const profileBody = (await profileResponse.json()) as { ok: boolean; error?: string };
@@ -191,6 +224,9 @@ export function AdminProfileTab() {
         return;
       }
 
+      setContactLinks(contactResult.value);
+      setTracks(cleanTracks);
+      setNotices([...heroResult.notices, ...contactResult.notices]);
       setStatus("saved");
     } catch {
       setError("Network error — please try again.");
@@ -253,10 +289,9 @@ export function AdminProfileTab() {
           <label className="block text-sm">
             <span className="ed-label">Star rating (0–5, blank = hidden)</span>
             <input
-              type="number"
-              min={0}
-              max={5}
-              step={0.5}
+              type="text"
+              inputMode="decimal"
+              placeholder="4.5, 4/5 or ★★★★"
               value={hero.rating}
               onChange={(event) => updateHero("rating", event.target.value)}
               className="ed-input mt-1"
@@ -280,13 +315,15 @@ export function AdminProfileTab() {
             <input
               value={track.label}
               onChange={(event) => updateTrack(track.id, { label: event.target.value })}
-              placeholder="Label"
+              placeholder="Track name (blank = default)"
+              aria-label={`${track.id} track name`}
               className="ed-input ed-input-sm"
             />
             <input
               value={track.description}
               onChange={(event) => updateTrack(track.id, { description: event.target.value })}
-              placeholder="Description"
+              placeholder="One-line description (blank = default)"
+              aria-label={`${track.id} track description`}
               className="ed-input ed-input-sm"
             />
           </div>
@@ -295,23 +332,30 @@ export function AdminProfileTab() {
 
       <div className="space-y-3">
         <h3 className="font-serif text-xl text-foreground">Contact links</h3>
+        <p className="text-sm text-muted">
+          Optional. Paste a site, an email address or a phone link — “https://” or “mailto:” is added for you, a blank
+          label uses the site name, and rows without a link are skipped.
+        </p>
         {contactLinks.map((link, index) => (
           <div key={link.id} className="flex flex-wrap items-center gap-2">
             <input
               value={link.label}
               onChange={(event) => updateContactLink(index, { label: event.target.value })}
-              placeholder="Label"
+              placeholder="Label (optional)"
+              aria-label={`Contact link ${index + 1} label`}
               className="ed-input ed-input-sm w-28"
             />
             <input
               value={link.url}
               onChange={(event) => updateContactLink(index, { url: event.target.value })}
-              placeholder="URL (https://, mailto:, or tel:)"
+              placeholder="linkedin.com/in/you or you@mail.com"
+              aria-label={`Contact link ${index + 1} URL`}
               className="ed-input ed-input-sm flex-1"
             />
             <select
               value={link.kind}
               onChange={(event) => updateContactLink(index, { kind: event.target.value as ContactLink["kind"] })}
+              aria-label={`Contact link ${index + 1} type`}
               className="ed-input ed-input-sm"
             >
               {(["email", "phone", "social", "website"] as const).map((kind) => (
@@ -365,7 +409,18 @@ export function AdminProfileTab() {
       </div>
 
       {error && <p className="ed-error">{error}</p>}
-      {status === "saved" && <p className="text-sm text-muted">Saved.</p>}
+      {status === "saved" && (
+        <div role="status" className="text-sm text-muted">
+          <p>Saved.</p>
+          {notices.length > 0 && (
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {notices.map((notice) => (
+                <li key={notice}>{notice}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <button
         type="button"

@@ -83,8 +83,8 @@ export const STAGE_COPY = {
   },
   pr: {
     name: "PR & Stage",
-    channels: "Press · Cue sheets · Campaign reel",
+    channels: "Press · Summit · Campaign reel",
     blurb: "Coordinating PUNAB events and press from the cue sheet, and cutting campaign video for Airloom.",
-    relays: ["PRESS", "CUES", "REEL"],
+    relays: ["PRESS", "SUMMIT", "REEL"],
   },
 } as const;

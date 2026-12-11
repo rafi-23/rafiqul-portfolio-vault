@@ -187,7 +187,7 @@ function BroadcastBars({ count = 14, className }: { readonly count?: number; rea
 // Composed pieces
 // ---------------------------------------------------------------------------
 
-function TechField() {
+export function TechRunningStage() {
   return (
     <div className="absolute inset-0">
       <DataStreams dense />
@@ -197,7 +197,7 @@ function TechField() {
   );
 }
 
-function PrField() {
+export function PrRunningStage() {
   return (
     <div className="absolute inset-0">
       <SignalRipples className="left-1/2 top-[13rem] h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 opacity-40" />
@@ -214,18 +214,18 @@ export function TrackBackdrop({ track }: { readonly track: TrackId }) {
   const hydrated = useHydrated();
   const scene = (
     <>
-      {track === "tech-product-data" && <TechField />}
-      {track === "events-media-leadership" && <PrField />}
+      {track === "tech-product-data" && <TechRunningStage />}
+      {track === "events-media-leadership" && <PrRunningStage />}
       {track === "all" && (
         <>
           <div className="absolute inset-y-0 left-0 w-1/2 opacity-60 [mask-image:linear-gradient(to_right,black,transparent)]">
             <div data-track="tech-product-data" className="absolute inset-0">
-              <TechField />
+              <TechRunningStage />
             </div>
           </div>
           <div className="absolute inset-y-0 right-0 w-1/2 opacity-60 [mask-image:linear-gradient(to_left,black,transparent)]">
             <div data-track="events-media-leadership" className="absolute inset-0">
-              <PrField />
+              <PrRunningStage />
             </div>
           </div>
         </>

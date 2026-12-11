@@ -2,7 +2,7 @@
 
 import { ArrowUpRight, Quote, Star } from "lucide-react";
 import Image from "next/image";
-import { PR_TICKER, REEL_CHAPTERS, REEL_CUT_NAME, TECH_TICKER } from "@/data/reelCopy";
+import { PR_TICKER, REEL_CHAPTERS, REEL_CUT_NAME, STAGE_COPY, TECH_TICKER } from "@/data/reelCopy";
 import { isSafeUrl } from "@/security/urlGuard";
 import type { TrackId } from "@/types/profile";
 import { useProfileData } from "./ProfileDataContext";
@@ -173,6 +173,8 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor, behindA
           <div className="mt-6">
             <TrackTicker track={track} techItems={techItems} prItems={prItems} />
           </div>
+
+          <ActiveDesks track={track} onTrackChange={onTrackChange} />
         </div>
 
         {/* ---- Obsidian side: backlit portrait frame ---- */}
@@ -285,5 +287,43 @@ export function Hero({ track, onTrackChange, vaultAnchor, contactAnchor, behindA
         </div>
       </div>
     </section>
+  );
+}
+
+const DESKS = [
+  { id: "tech-product-data", copy: STAGE_COPY.tech },
+  { id: "events-media-leadership", copy: STAGE_COPY.pr },
+] as const;
+
+/**
+ * Active desks strip: which motion-stage desk is live in the current cut.
+ * Each pill focuses its desk (pressed again → back to the full reel),
+ * mirroring the stage below.
+ */
+function ActiveDesks({ track, onTrackChange }: { readonly track: TrackId; readonly onTrackChange: (next: TrackId) => void }) {
+  return (
+    <div role="group" aria-label="Active desks" className="mt-4 flex flex-wrap items-center gap-2">
+      <span className="font-mono text-[0.6875rem] tracking-[0.12em] text-muted uppercase">Active desks</span>
+      {DESKS.map(({ id, copy }) => {
+        const live = track === "all" || track === id;
+        const focused = track === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            data-track={id}
+            aria-pressed={focused}
+            onClick={() => onTrackChange(focused ? "all" : id)}
+            className={`inline-flex min-w-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              live ? "border-track/60 bg-track/10 text-foreground" : "border-border text-muted hover:text-foreground"
+            }`}
+          >
+            <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${live ? "trk-live-dot bg-track" : "bg-muted/40"}`} />
+            <span className="truncate">{copy.name}</span>
+            <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted">{live ? "live" : "standby"}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

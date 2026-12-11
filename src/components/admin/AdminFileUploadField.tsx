@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent } from "react";
 
 interface UploadResponse {
   readonly ok: boolean;
@@ -15,6 +15,8 @@ interface AdminFileUploadFieldProps {
   /** Passed through to the file picker's `accept` attribute, e.g. `"application/pdf"`. */
   readonly accept: string;
   readonly placeholder?: string;
+  /** One-line guide under the field: what goes here and what happens if it's left blank. */
+  readonly hint?: string;
 }
 
 /**
@@ -24,7 +26,9 @@ interface AdminFileUploadFieldProps {
  * directly too, so pasting an external `https://` URL (no upload needed)
  * still works.
  */
-export function AdminFileUploadField({ label, value, onChange, accept, placeholder }: AdminFileUploadFieldProps) {
+export function AdminFileUploadField({ label, value, onChange, accept, placeholder, hint }: AdminFileUploadFieldProps) {
+  const inputId = useId();
+  const hintId = `${inputId}-hint`;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,27 +61,35 @@ export function AdminFileUploadField({ label, value, onChange, accept, placehold
   }
 
   return (
-    <div>
-      <label className="block text-sm">
-        <span className="ed-label">{label}</span>
-        <div className="mt-1 flex gap-2">
-          <input
-            type="text"
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            placeholder={placeholder}
-            className="ed-input flex-1"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="ed-btn shrink-0"
-          >
-            {uploading ? "Uploading…" : "Upload file"}
-          </button>
-        </div>
+    <div className="text-sm">
+      <label htmlFor={inputId} className="ed-label block">
+        {label}
       </label>
+      <div className="mt-1 flex gap-2">
+        <input
+          id={inputId}
+          type="text"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          aria-describedby={hint ? hintId : undefined}
+          className="ed-input min-w-0 flex-1"
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+          aria-label={`Upload a file for ${label}`}
+          className="ed-btn shrink-0"
+        >
+          {uploading ? "Uploading…" : "Upload file"}
+        </button>
+      </div>
+      {hint && (
+        <p id={hintId} className="mt-1 text-xs text-muted">
+          {hint}
+        </p>
+      )}
       <input ref={fileInputRef} type="file" accept={accept} onChange={handleFileChange} className="hidden" />
       {error && (
         <p role="alert" className="ed-error mt-1.5 text-xs">

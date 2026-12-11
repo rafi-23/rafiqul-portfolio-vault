@@ -120,10 +120,10 @@ function TechCoderScene() {
 
 function PrBroadcasterScene() {
   const d = useMotionTiming();
-  const [press, cues, reel] = STAGE_COPY.pr.relays;
+  const [press, summit, reel] = STAGE_COPY.pr.relays;
   const relays: ReadonlyArray<{ readonly x: number; readonly y: number; readonly label: string }> = [
     { x: 300, y: 54, label: press },
-    { x: 326, y: 132, label: cues },
+    { x: 326, y: 132, label: summit },
     { x: 292, y: 206, label: reel },
   ];
   const mouth = { x: 214, y: 104 };

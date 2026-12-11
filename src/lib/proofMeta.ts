@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { VaultEntry } from "@/types/vault";
-import { getEntryYear, isPending } from "./vaultQuery";
+import { getEntryYear, hasResource, isPending } from "./vaultQuery";
 
 /** Query param that deep-links straight to an entry's proof viewer (`/?proof=<id>`). */
 export const PROOF_PARAM = "proof";
@@ -43,6 +43,17 @@ function hostnameOf(url: string): string | null {
 
 /** Kind-aware metadata for the proof viewer's header strip. Pure: no rendering, no URL checks. */
 export function getProofMeta(entry: VaultEntry): ProofMeta {
+  const meta = getKindMeta(entry);
+  // An admin-entered "Place / Org" fills the organization slot when the
+  // kind has none of its own; a placeholder resource is never offered.
+  return {
+    ...meta,
+    organization: meta.organization ?? (entry.place ? { label: "Place / Org", value: entry.place } : null),
+    resource: meta.resource && hasResource(meta.resource.url) ? meta.resource : null,
+  };
+}
+
+function getKindMeta(entry: VaultEntry): ProofMeta {
   const pending = isPending(entry);
   const year = getEntryYear(entry);
   const base = { year };
@@ -93,7 +104,7 @@ export function getProofMeta(entry: VaultEntry): ProofMeta {
       return {
         ...base,
         typeLabel: `${TYPE_LABEL.event} · ${entry.role}`,
-        organization: { label: "Event", value: entry.eventName },
+        organization: { label: "Event", value: entry.place && entry.place !== entry.eventName ? `${entry.eventName} · ${entry.place}` : entry.eventName },
         resource: entry.url ? { url: entry.url, label: "Event page" } : null,
       };
     case "experience":

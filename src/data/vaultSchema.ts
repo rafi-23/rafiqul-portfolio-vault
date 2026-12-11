@@ -83,6 +83,7 @@ const baseFields = {
   description: z.string().min(1),
   tags: z.array(z.string().min(1)).optional(),
   highlights: z.array(z.string().min(1)).optional(),
+  place: z.string().min(1).max(160).optional(),
   visibility: visibilitySchema,
   trackIds: z.array(trackIdSchema).min(1, "An entry must belong to at least one track"),
   featured: z.boolean().optional(),
@@ -141,7 +142,7 @@ export const projectSchema = z.object({
     .string()
     .min(1)
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "slug must be lowercase kebab-case"),
-  role: z.string().min(1),
+  role: z.string().min(1).optional(),
   status: projectStatusSchema,
   techStack: z.array(z.string().min(1)),
   links: z.array(externalLinkSchema),

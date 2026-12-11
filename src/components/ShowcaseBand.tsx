@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, FileBadge } from "lucide-react";
-import { isPending } from "@/lib/vaultQuery";
+import { hasResource, isPending } from "@/lib/vaultQuery";
 import type { TrackId } from "@/types/profile";
 import type { VaultEntry } from "@/types/vault";
 import { PendingBadge } from "./PendingBadge";
@@ -85,7 +85,7 @@ export function ShowcaseBand({ track, onTrackChange, onSelectEntry, vaultAnchor 
                     Open document
                   </button>
                 )}
-                {recommendedEntry?.kind === "cv" && !isPending(recommendedEntry) && (
+                {recommendedEntry?.kind === "cv" && !isPending(recommendedEntry) && hasResource(recommendedEntry.fileUrl) && (
                   <SafeLink
                     href={recommendedEntry.fileUrl}
                     download

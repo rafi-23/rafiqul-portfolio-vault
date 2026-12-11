@@ -34,6 +34,16 @@ import type { ProfileData } from "@/types/profile";
  */
 export const PENDING_DATE = "1900-01-01";
 
+/**
+ * Sentinel file/link for an entry whose proof (PDF, CV file, video, link)
+ * hasn't been attached yet — e.g. an Admin Studio item saved with the Link
+ * box left blank. Such entries are always saved with
+ * `sourceStatus: "pending-verification"`, and renderers check
+ * `hasResource()` (src/lib/vaultQuery.ts) so this path is never shown or
+ * linked as if it were a real file.
+ */
+export const PENDING_RESOURCE_URL = "/pending-source";
+
 const handAuthoredEntries: readonly VaultEntry[] = [];
 
 /**

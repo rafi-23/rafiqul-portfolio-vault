@@ -47,6 +47,8 @@ export interface VaultEntryBase {
   readonly tags?: readonly string[];
   /** Short, scannable bullet points — distinct from `description`'s prose summary. */
   readonly highlights?: readonly string[];
+  /** Where it happened or who it was for — a venue, client, or organisation ("Place / Org" in Admin Studio). */
+  readonly place?: string;
   readonly visibility: VaultVisibility;
   /** Which role track(s) this entry should surface under. */
   readonly trackIds: readonly TrackId[];
@@ -106,7 +108,7 @@ export interface ExternalLink {
 export interface Project extends VaultEntryBase {
   readonly kind: "project";
   readonly slug: string;
-  readonly role: string;
+  readonly role?: string;
   readonly status: ProjectStatus;
   readonly techStack: readonly string[];
   readonly links: readonly ExternalLink[];

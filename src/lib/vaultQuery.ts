@@ -11,7 +11,7 @@
  * request-time-merged `ResolvedProfileData` from admin overrides.
  */
 
-import { PENDING_DATE } from "@/data/profileData";
+import { PENDING_DATE, PENDING_RESOURCE_URL } from "@/data/profileData";
 import type { CVProfile, TrackId } from "@/types/profile";
 import type { VaultEntry, VaultEntryKind } from "@/types/vault";
 
@@ -25,6 +25,11 @@ function isExplorerKind(kind: VaultEntryKind): kind is ExplorerKind {
 
 export function isPending(entry: VaultEntry): boolean {
   return entry.sourceStatus === "pending-verification";
+}
+
+/** False for a missing value or the `PENDING_RESOURCE_URL` placeholder — i.e. there's no real file/link to show. */
+export function hasResource(url: string | undefined): url is string {
+  return typeof url === "string" && url.length > 0 && url !== PENDING_RESOURCE_URL;
 }
 
 /** The date field most relevant to an entry's kind, for sorting/year-faceting. */
