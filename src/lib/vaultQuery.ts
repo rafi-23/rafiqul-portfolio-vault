@@ -47,7 +47,8 @@ function getPrimaryDate(entry: VaultEntry): string {
   }
 }
 
-function getEntryYear(entry: VaultEntry): number | null {
+/** Year of an entry's primary date, or `null` when it is pending verification or unknown. */
+export function getEntryYear(entry: VaultEntry): number | null {
   if (isPending(entry)) {
     return null;
   }

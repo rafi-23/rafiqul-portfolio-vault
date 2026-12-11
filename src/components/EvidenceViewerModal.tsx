@@ -1,14 +1,16 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { X } from "lucide-react";
+import { Check, ExternalLink, Link2, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { fadeVariants, modalContentVariants } from "@/lib/motion";
+import { buildProofUrl, getProofMeta } from "@/lib/proofMeta";
 import { formatEntryDate, formatEntryDateRange, isPending } from "@/lib/vaultQuery";
 import { getSafeEmbedUrl } from "@/security/urlGuard";
 import type { VaultEntry } from "@/types/vault";
 import { PendingBadge } from "./PendingBadge";
 import { SafeLink } from "./SafeLink";
+import { useCopyToClipboard } from "./useCopyToClipboard";
 
 interface EvidenceViewerModalProps {
   readonly entry: VaultEntry | null;
@@ -146,6 +148,8 @@ export function EvidenceViewerModal({ entry, onClose }: EvidenceViewerModalProps
                 {entry.description}
               </p>
 
+              <ProofSummary entry={entry} />
+
               <div className="mt-8 border-t border-border pt-7">{renderEvidenceBody(entry)}</div>
 
               {tags.length > 0 && (
@@ -165,6 +169,78 @@ export function EvidenceViewerModal({ entry, onClose }: EvidenceViewerModalProps
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/**
+ * The at-a-glance proof record: type / year / organization, highlights,
+ * a direct link to the underlying resource, and a copyable deep link
+ * (`?proof=<id>`) that reopens this exact viewer.
+ */
+function ProofSummary({ entry }: { readonly entry: VaultEntry }) {
+  const meta = getProofMeta(entry);
+  const { state, copy } = useCopyToClipboard();
+  const pending = isPending(entry);
+  const highlights = entry.highlights ?? [];
+  const linkProtocols = entry.kind === "link" ? (["https:", "mailto:", "tel:"] as const) : undefined;
+
+  return (
+    <div className="mt-6 space-y-5">
+      <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-[4px] border border-border bg-border sm:grid-cols-3">
+        <div className="bg-surface px-4 py-3">
+          <dt className="ed-eyebrow">Type</dt>
+          <dd className="mt-1 text-sm font-semibold capitalize text-foreground">{meta.typeLabel}</dd>
+        </div>
+        <div className="bg-surface px-4 py-3">
+          <dt className="ed-eyebrow">Year</dt>
+          <dd className="mt-1 text-sm font-semibold text-foreground">
+            {meta.year !== null ? meta.year : pending ? <PendingBadge /> : "Undated"}
+          </dd>
+        </div>
+        <div className="bg-surface px-4 py-3">
+          <dt className="ed-eyebrow">{meta.organization?.label ?? "Organization"}</dt>
+          <dd className="mt-1 break-words text-sm font-semibold text-foreground">{meta.organization?.value ?? "—"}</dd>
+        </div>
+      </dl>
+
+      {highlights.length > 0 && (
+        <div>
+          <p className="ed-eyebrow">Highlights</p>
+          <ul className="mt-2 space-y-1.5">
+            {highlights.map((item) => (
+              <li key={item} className="flex gap-2 text-[0.9375rem] leading-relaxed text-foreground/85">
+                <Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-accent" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void copy(buildProofUrl(window.location.origin, window.location.pathname, entry.id), "proof")}
+          className="ed-btn ed-btn-sm"
+        >
+          {state === "copied" ? <Check aria-hidden="true" className="h-4 w-4" /> : <Link2 aria-hidden="true" className="h-4 w-4" />}
+          {state === "copied" ? "Proof link copied" : "Copy Proof Link"}
+        </button>
+        {meta.resource && (
+          <SafeLink href={meta.resource.url} allowedProtocols={linkProtocols} className="ed-btn ed-btn-sm ed-btn-primary">
+            <ExternalLink aria-hidden="true" className="h-4 w-4" />
+            {meta.resource.label}
+          </SafeLink>
+        )}
+        <p role="status" aria-live="polite" className="ed-meta min-h-[1.25rem] basis-full text-accent sm:ml-1 sm:basis-auto">
+          {state === "copied"
+            ? "Link copied — it opens this proof directly."
+            : state === "failed"
+              ? "Couldn't copy automatically — copy the link from the address bar."
+              : ""}
+        </p>
+      </div>
+    </div>
   );
 }
 

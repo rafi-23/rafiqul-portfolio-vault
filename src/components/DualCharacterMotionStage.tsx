@@ -4,7 +4,9 @@ import { Code2, Megaphone } from "lucide-react";
 import { PR_TICKER, STAGE_COPY, TECH_TICKER } from "@/data/reelCopy";
 import { useId } from "react";
 import type { RoleTrack, TrackId } from "@/types/profile";
+import { PR_FLOWS, TECH_FLOWS } from "@/data/inspectorFlows";
 import { CurtainToggle } from "./BackgroundCurtain";
+import { DeskInspector } from "./DeskInspector";
 import { useProfileData } from "./ProfileDataContext";
 import { LiveDot } from "./TrackFx";
 import { useMotionTiming } from "./useHydrated";
@@ -240,9 +242,10 @@ function StagePanel({ trackInfo, trackId, activeTrack, onTrackChange }: PanelPro
   const Icon = isTech ? Code2 : Megaphone;
 
   return (
-    <figure
+    <article
       data-track={trackId}
-      className={`relative flex flex-col overflow-hidden rounded-[28px] border bg-[#141414] text-white transition-[transform,border-color,box-shadow] duration-500 ${
+      aria-label={copy.name}
+      className={`relative flex min-w-0 flex-col overflow-hidden rounded-[28px] border bg-[#141414] text-white transition-[transform,border-color,box-shadow] duration-500 ${
         focused ? "border-track/80 shadow-[0_30px_70px_-35px_var(--track-accent)] md:scale-[1.02]" : "border-white/10"
       }`}
     >
@@ -271,15 +274,20 @@ function StagePanel({ trackInfo, trackId, activeTrack, onTrackChange }: PanelPro
         </span>
       </button>
       <DeskTicker items={isTech ? TECH_TICKER : PR_TICKER} paused={!running} />
-      <figcaption className={`relative border-t border-white/10 p-5 ${running ? "" : "[&_p]:opacity-70"}`}>
+      <div className={`relative border-t border-white/10 p-5 ${running ? "" : "[&_p]:opacity-70"}`}>
         <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-track uppercase">
           <Icon className="h-4 w-4" aria-hidden="true" />
           {copy.name} · {copy.channels}
         </p>
         <p className="mt-1.5 text-lg font-bold tracking-tight">{trackLabel}</p>
         <p className="mt-0.5 text-sm text-white/60">{copy.blurb}</p>
-      </figcaption>
-    </figure>
+      </div>
+      <DeskInspector
+        deskName={copy.name}
+        toggleLabel={isTech ? "Inspect a Playwright check & n8n flow" : "Open the run-of-show & video cut notes"}
+        flows={isTech ? TECH_FLOWS : PR_FLOWS}
+      />
+    </article>
   );
 }
 

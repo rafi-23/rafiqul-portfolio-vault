@@ -19,7 +19,9 @@ interface SafeLinkProps {
  * layer in `src/data/vaultSchema.ts`.
  */
 export function SafeLink({ href, children, className, download, allowedProtocols }: SafeLinkProps) {
-  const isRootRelative = href.startsWith("/");
+  // "/path" only — "//host" and "/\\host" are protocol-relative to browsers
+  // (they navigate off-site), so they must go through isSafeUrl like any URL.
+  const isRootRelative = /^\/(?![/\\])/.test(href);
   const safe = isRootRelative || isSafeUrl(href, allowedProtocols ? { allowedProtocols } : undefined);
 
   if (!safe) {

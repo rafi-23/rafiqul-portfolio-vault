@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MotionConfig } from "framer-motion";
 import { Suspense, useState, type ReactNode } from "react";
+import { PROOF_PARAM, proofIdSchema } from "@/lib/proofMeta";
 import type { CoreSectionId, ResolvedProfileData } from "@/types/adminStore";
 import type { TrackId } from "@/types/profile";
 import type { VaultEntry } from "@/types/vault";
@@ -33,7 +34,7 @@ const CORE_ANCHORS: Record<CoreSectionId, string> = {
 };
 
 function VaultAppInner() {
-  const { data } = useProfileData();
+  const { data, index } = useProfileData();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -41,7 +42,27 @@ function VaultAppInner() {
   const track: TrackId =
     trackParam === "tech-product-data" || trackParam === "events-media-leadership" ? trackParam : "all";
 
-  const [selectedEntry, setSelectedEntry] = useState<VaultEntry | null>(null);
+  // `?proof=<id>` deep-links straight into the evidence viewer (shared via
+  // "Copy Proof Link"). `undefined` = defer to the URL; once the visitor
+  // opens/closes something locally, local state wins so the modal reacts
+  // instantly instead of waiting on the router transition.
+  const proofParam = proofIdSchema.safeParse(searchParams.get(PROOF_PARAM));
+  const linkedEntry = proofParam.success ? (index.getEntryById(proofParam.data) ?? null) : null;
+  const [localEntry, setLocalEntry] = useState<VaultEntry | null | undefined>(undefined);
+  const selectedEntry = localEntry === undefined ? linkedEntry : localEntry;
+
+  function setSelectedEntry(entry: VaultEntry | null): void {
+    setLocalEntry(entry);
+    // Native replaceState keeps the URL shareable without a server round
+    // trip; Next.js syncs it into useSearchParams.
+    const url = new URL(window.location.href);
+    if (entry) {
+      url.searchParams.set(PROOF_PARAM, entry.id);
+    } else {
+      url.searchParams.delete(PROOF_PARAM);
+    }
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }
   const [curtainIntensity] = useCurtainIntensity();
 
   function setTrack(next: TrackId) {
