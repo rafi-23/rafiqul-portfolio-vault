@@ -1,7 +1,7 @@
 # Persisting admin data, uploads and contact messages on Vercel
 
-> **Quick start:** run `docs/supabase-schema.sql` in Supabase, create a
-> public `vault-assets` bucket, then set `SUPABASE_URL` and
+> **Quick start:** run `supabase/schema.sql` in Supabase, create a public
+> `vault-assets` bucket, then set `SUPABASE_URL` and
 > `SUPABASE_SERVICE_ROLE_KEY` (template: `.env.example`).
 
 ## Contact messages
@@ -20,9 +20,10 @@ sections, and uploaded files — goes through one adapter:
 `src/lib/vaultStorage.ts`. It picks a backend per call, based on whether
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set:
 
-- **Both set → Supabase.** JSON state lives in a `portfolio_vault` table
-  (one row, `id = 1`); uploaded files go to a `vault-assets` Storage
-  bucket. This is the only path that survives Vercel's production
+- **Both set → Supabase.** One row per admin-added item in `vault_items`;
+  custom sections, section settings, and profile overrides in a
+  single-row `profile` table; uploaded files in the `vault-assets`
+  Storage bucket. This is the only path that survives Vercel's production
   filesystem, which is read-only outside `/tmp` and doesn't persist `/tmp`
   itself between invocations or deploys.
 - **Neither set → local disk.** JSON state in `data/vault-store.json`,
@@ -39,20 +40,18 @@ already calls `readOverrides`/`writeOverrides`/`uploadAsset` from
 
 1. Create a project at [supabase.com](https://supabase.com); note the
    project URL and the **service role** key (Project Settings → API) —
-   service role, not the public `anon` key, since this runs server-only.
-2. **Database** — SQL editor → create the one-row overrides table:
+   service role, not the public `anon` key. This app is server-only: no
+   browser code ever talks to Supabase, so the anon key is never used or
+   needed here.
+2. **Database** → SQL Editor → New query → paste the entire contents of
+   [`supabase/schema.sql`](../supabase/schema.sql) → Run. It creates
+   `vault_items`, `profile`, and `contact_messages`, each with Row Level
+   Security enabled and no policies — only the service role key (used
+   exclusively server-side) can read or write any of them.
 
-   ```sql
-   create table portfolio_vault (
-     id int primary key default 1,
-     data jsonb not null,
-     constraint single_row check (id = 1)
-   );
-   ```
-
-   No seed row needed — `readOverrides()` returns an empty-overrides
-   default when the table has no row yet, and the first admin save
-   inserts it via `upsert`.
+   No seed rows needed — `readOverrides()` returns an empty-overrides
+   default when `vault_items`/`profile` have no rows yet, and the first
+   admin save inserts/upserts them.
 3. **Storage** → New bucket → `vault-assets`. Mark it **public** (the
    dashboard calls `getPublicUrl`, which only resolves to a working link
    on a public bucket; if you need a private bucket instead, switch
@@ -67,9 +66,10 @@ already calls `readOverrides`/`writeOverrides`/`uploadAsset` from
    ```
 
 5. Nothing else to install or wire — `@supabase/supabase-js` is already a
-   dependency, and `vaultStorage.ts` imports it lazily (only when these
-   two env vars are actually set), so leaving them unset keeps local dev
-   on the disk backend with zero Supabase calls ever made.
+   dependency, and `vaultStorage.ts`/`messageStore.ts` import it lazily
+   (only when these two env vars are actually set, via
+   `src/lib/supabaseClient.ts`), so leaving them unset keeps local dev on
+   the disk backend with zero Supabase calls ever made.
 
 ## After switching
 

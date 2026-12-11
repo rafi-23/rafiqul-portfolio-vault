@@ -3,10 +3,11 @@ import "server-only";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import path from "node:path";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseAdminOverrides } from "@/data/adminSchema";
 import { isSafeUrl } from "@/security/urlGuard";
+import { getSupabaseClient, getSupabaseConfig } from "./supabaseClient";
 import type { AdminOverrides } from "@/types/adminStore";
+import type { VaultEntry } from "@/types/vault";
 
 /**
  * Persistence adapter for everything the `/admin` dashboard changes:
@@ -16,9 +17,11 @@ import type { AdminOverrides } from "@/types/adminStore";
  * single running process always reflects whatever `SUPABASE_URL` /
  * `SUPABASE_SERVICE_ROLE_KEY` are currently set to:
  *
- * - Both set → Supabase: JSON state in the `portfolio_vault` table (one
- *   row, id 1), files in the `vault-assets` Storage bucket. This is the
- *   only path that survives Vercel's read-only production filesystem.
+ * - Both set → Supabase: one row per admin-added item in `vault_items`,
+ *   everything else (custom sections, section settings, profile
+ *   overrides) in a single-row `profile` table, files in the
+ *   `vault-assets` Storage bucket. This is the only path that survives
+ *   Vercel's read-only production filesystem.
  * - Otherwise → local disk: JSON state in `data/vault-store.json`, files
  *   in `public/uploads/`. Works out of the box for local dev; does NOT
  *   persist on Vercel in production (see `isPersistentStorageAvailable`).
@@ -26,7 +29,7 @@ import type { AdminOverrides } from "@/types/adminStore";
  * Every admin API route goes through `readOverrides`/`writeOverrides`/
  * `uploadAsset` here rather than touching either backend directly — this
  * is the only module that needs to change to add a third backend later.
- * See `docs/deploying-persistent-storage.md` for Supabase project setup.
+ * See `supabase/schema.sql` for the exact table definitions.
  */
 
 export const EMPTY_OVERRIDES: AdminOverrides = {
@@ -39,22 +42,14 @@ export const EMPTY_OVERRIDES: AdminOverrides = {
 const LOCAL_OVERRIDES_PATH = path.join(process.cwd(), "data", "vault-store.json");
 const LOCAL_UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
 
-const SUPABASE_TABLE = "portfolio_vault";
-const SUPABASE_BUCKET = "vault-assets";
+const VAULT_ITEMS_TABLE = "vault_items";
+const PROFILE_TABLE = "profile";
 /** Single-row table — every read/write targets this one id. */
-const SUPABASE_ROW_ID = 1;
+const PROFILE_ROW_ID = 1;
+const SUPABASE_BUCKET = "vault-assets";
 
 /** Resolution base for the local upload path when checking it with `isSafeUrl` — see vaultSchema.ts's identical use. */
 const ASSET_BASE_URL = "https://example.com";
-
-export function getSupabaseConfig(): { readonly url: string; readonly serviceRoleKey: string } | null {
-  const url = process.env.SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceRoleKey) {
-    return null;
-  }
-  return { url, serviceRoleKey };
-}
 
 /**
  * Local disk works everywhere except Vercel's read-only production
@@ -69,28 +64,9 @@ export function isPersistentStorageAvailable(): boolean {
   return !(Boolean(process.env.VERCEL) && process.env.NODE_ENV === "production");
 }
 
-// Cached per Supabase config so a credential change (e.g. between test
-// runs) doesn't stick to a stale client; keyed on the url+key pair rather
-// than created fresh every call, which would reopen a connection per request.
-let cachedClient: { readonly key: string; readonly client: SupabaseClient } | null = null;
-
-export async function getSupabaseClient(config: { readonly url: string; readonly serviceRoleKey: string }): Promise<SupabaseClient> {
-  const key = `${config.url}:${config.serviceRoleKey}`;
-  if (cachedClient?.key === key) {
-    return cachedClient.client;
-  }
-  // Imported lazily so the package is never touched on the local-disk path
-  // (and so a missing/misconfigured install can't break local dev at all).
-  const { createClient } = await import("@supabase/supabase-js");
-  const client = createClient(config.url, config.serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  cachedClient = { key, client };
-  return client;
-}
-
 // ---------------------------------------------------------------------------
-// Vault JSON state (profile overrides, vault items, custom sections, section settings)
+// Vault state: `vault_items` (one row per admin-added item) + `profile`
+// (one row holding custom sections, section settings, profile overrides)
 // ---------------------------------------------------------------------------
 
 export async function readOverrides(): Promise<AdminOverrides> {
@@ -138,38 +114,77 @@ async function writeOverridesToDisk(overrides: AdminOverrides): Promise<void> {
   await writeFile(LOCAL_OVERRIDES_PATH, JSON.stringify(overrides, null, 2), "utf8");
 }
 
+interface ProfileRowData {
+  readonly customSections?: AdminOverrides["customSections"];
+  readonly sectionSettings?: AdminOverrides["sectionSettings"];
+  readonly profileOverrides?: AdminOverrides["profileOverrides"];
+}
+
 async function readOverridesFromSupabase(config: { readonly url: string; readonly serviceRoleKey: string }): Promise<AdminOverrides> {
   const client = await getSupabaseClient(config);
-  const { data, error } = await client
-    .from(SUPABASE_TABLE)
-    .select("data")
-    .eq("id", SUPABASE_ROW_ID)
-    .maybeSingle<{ data: unknown }>();
 
-  if (error) {
-    console.error(`[vaultStorage] Supabase read from "${SUPABASE_TABLE}" failed — using empty overrides:`, error.message);
+  const [itemsResult, profileResult] = await Promise.all([
+    client.from(VAULT_ITEMS_TABLE).select("data"),
+    client.from(PROFILE_TABLE).select("data").eq("id", PROFILE_ROW_ID).maybeSingle<{ data: unknown }>(),
+  ]);
+
+  if (itemsResult.error) {
+    console.error(`[vaultStorage] Supabase read from "${VAULT_ITEMS_TABLE}" failed — using empty overrides:`, itemsResult.error.message);
     return EMPTY_OVERRIDES;
   }
-  if (!data) {
+  if (profileResult.error) {
+    console.error(`[vaultStorage] Supabase read from "${PROFILE_TABLE}" failed — using empty overrides:`, profileResult.error.message);
     return EMPTY_OVERRIDES;
   }
+
+  const vaultItems = (itemsResult.data ?? []).map((row) => row.data as unknown);
+  const profileRow = (profileResult.data?.data ?? {}) as ProfileRowData;
 
   try {
-    return parseAdminOverrides(data.data);
+    return parseAdminOverrides({
+      vaultItems,
+      customSections: profileRow.customSections ?? [],
+      sectionSettings: profileRow.sectionSettings ?? [],
+      profileOverrides: profileRow.profileOverrides ?? {},
+    });
   } catch (parseError) {
-    console.error(`[vaultStorage] Row in "${SUPABASE_TABLE}" failed schema validation — using empty overrides:`, parseError);
+    console.error(`[vaultStorage] Data in "${VAULT_ITEMS_TABLE}"/"${PROFILE_TABLE}" failed schema validation — using empty overrides:`, parseError);
     return EMPTY_OVERRIDES;
   }
 }
 
+/**
+ * Full replace, matching the local-disk backend's semantics: the caller
+ * always sends the complete current state, so `vault_items` is cleared
+ * and re-inserted wholesale rather than diffed.
+ */
 async function writeOverridesToSupabase(
   config: { readonly url: string; readonly serviceRoleKey: string },
   overrides: AdminOverrides,
 ): Promise<void> {
   const client = await getSupabaseClient(config);
-  const { error } = await client.from(SUPABASE_TABLE).upsert({ id: SUPABASE_ROW_ID, data: overrides });
-  if (error) {
-    throw new Error(`[vaultStorage] Supabase write to "${SUPABASE_TABLE}" failed: ${error.message}`);
+
+  const { error: deleteError } = await client.from(VAULT_ITEMS_TABLE).delete().not("id", "is", null);
+  if (deleteError) {
+    throw new Error(`[vaultStorage] Supabase clear of "${VAULT_ITEMS_TABLE}" failed: ${deleteError.message}`);
+  }
+
+  if (overrides.vaultItems.length > 0) {
+    const rows = overrides.vaultItems.map((item: VaultEntry) => ({ id: item.id, data: item }));
+    const { error: insertError } = await client.from(VAULT_ITEMS_TABLE).insert(rows);
+    if (insertError) {
+      throw new Error(`[vaultStorage] Supabase insert into "${VAULT_ITEMS_TABLE}" failed: ${insertError.message}`);
+    }
+  }
+
+  const profileRow: ProfileRowData = {
+    customSections: overrides.customSections,
+    sectionSettings: overrides.sectionSettings,
+    profileOverrides: overrides.profileOverrides,
+  };
+  const { error: profileError } = await client.from(PROFILE_TABLE).upsert({ id: PROFILE_ROW_ID, data: profileRow });
+  if (profileError) {
+    throw new Error(`[vaultStorage] Supabase write to "${PROFILE_TABLE}" failed: ${profileError.message}`);
   }
 }
 

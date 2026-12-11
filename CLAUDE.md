@@ -207,10 +207,14 @@ losing uploaded files.
 - `SESSION_SECRET` — optional; signs admin session cookies. Falls back to
   `ADMIN_PASSCODE` if unset. Set a dedicated value in production.
 - `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` — optional locally, required
-  for production on Vercel. When set, vault data, uploads **and contact
-  messages** (`src/lib/messageStore.ts`) persist in Supabase (SQL:
-  `docs/supabase-schema.sql`); otherwise they use `data/*.json` +
-  `public/uploads/` on local disk. Template: `.env.example`.
+  for production on Vercel. **Server-only** — there is deliberately no
+  `NEXT_PUBLIC_SUPABASE_*` variant anywhere; no Client Component ever talks
+  to Supabase directly. When set, vault items (`vault_items` table),
+  profile/section settings (`profile` table), uploads (`vault-assets`
+  bucket), and contact messages (`contact_messages` table,
+  `src/lib/messageStore.ts`) persist in Supabase (SQL: `supabase/schema.sql`);
+  otherwise they use `data/*.json` + `public/uploads/` on local disk.
+  Template: `.env.example`.
 
 ## Commands
 

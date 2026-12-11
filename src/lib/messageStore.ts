@@ -5,7 +5,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { contactMessageSchema, type ContactFormInput, type ContactMessage } from "./contactSchema";
-import { getSupabaseClient, getSupabaseConfig } from "./vaultStorage";
+import { getSupabaseClient, getSupabaseConfig } from "./supabaseClient";
 
 /**
  * Persistence for messages sent through the public contact form.
@@ -14,7 +14,7 @@ import { getSupabaseClient, getSupabaseConfig } from "./vaultStorage";
  *
  * - `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` set → Supabase table
  *   `contact_messages` (one row per message; SQL in
- *   docs/supabase-schema.sql). Survives any deploy.
+ *   supabase/schema.sql). Survives any deploy.
  * - Otherwise, outside Vercel production → `data/contact-messages.json`
  *   on local disk (gitignored). Fine for local dev / a long-running server.
  * - Vercel production without Supabase → "unavailable": the filesystem is
